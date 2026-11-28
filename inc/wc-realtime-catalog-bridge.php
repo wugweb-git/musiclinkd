@@ -61,11 +61,11 @@ function musiclinkd_handle_realtime_webhook(WP_REST_Request $request) {
             break;
 
         case 'profile_services':
-            $result = musiclinkd_upsert_wc_service_product($record);
+            $result = musiclinkd_upsert_wc_service_product($record, true);
             break;
 
         case 'bookables':
-            $result = musiclinkd_upsert_wc_bookable_product($record);
+            $result = musiclinkd_upsert_wc_bookable_product($record, true);
             break;
 
         case 'marketplace_listings':
@@ -104,7 +104,7 @@ function musiclinkd_handle_ingest_catalog(WP_REST_Request $request) {
     // 1. Process Creative Audio Services
     if (!empty($body['services']) && is_array($body['services'])) {
         foreach ($body['services'] as $svc) {
-            $res = musiclinkd_upsert_wc_service_product($svc);
+            $res = musiclinkd_upsert_wc_service_product($svc, false);
             if (is_wp_error($res)) {
                 $stats['errors'][] = 'Service ' . ($svc['id'] ?? '') . ': ' . $res->get_error_message();
             } elseif ($res === 'created') {
@@ -118,7 +118,7 @@ function musiclinkd_handle_ingest_catalog(WP_REST_Request $request) {
     // 2. Process Bookables / Studio Facilities
     if (!empty($body['bookables']) && is_array($body['bookables'])) {
         foreach ($body['bookables'] as $bk) {
-            $res = musiclinkd_upsert_wc_bookable_product($bk);
+            $res = musiclinkd_upsert_wc_bookable_product($bk, false);
             if (is_wp_error($res)) {
                 $stats['errors'][] = 'Bookable ' . ($bk['id'] ?? '') . ': ' . $res->get_error_message();
             } elseif ($res === 'created') {
@@ -148,6 +148,33 @@ function musiclinkd_handle_ingest_catalog(WP_REST_Request $request) {
         'stats'     => $stats,
         'timestamp' => current_time('mysql', 1),
     ));
+}
+
+/**
+ * Helper to resolve Dokan vendor user ID from Supabase profile ID or username.
+ */
+function musiclinkd_find_vendor_user_id($profile_id) {
+    global $wpdb;
+    if (empty($profile_id)) return 0;
+
+    $user_id = $wpdb->get_var($wpdb->prepare(
+        "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = '_supabase_profile_id' AND meta_value = %s LIMIT 1",
+        $profile_id
+    ));
+    if ($user_id) return (int) $user_id;
+
+    $profile_post_id = $wpdb->get_var($wpdb->prepare(
+        "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'supabase_id' AND meta_value = %s LIMIT 1",
+        $profile_id
+    ));
+    if ($profile_post_id) {
+        $slug = $wpdb->get_var($wpdb->prepare("SELECT post_name FROM {$wpdb->posts} WHERE ID = %d LIMIT 1", $profile_post_id));
+        if ($slug) {
+            $user = get_user_by('login', $slug);
+            if ($user) return (int) $user->ID;
+        }
+    }
+    return 0;
 }
 
 /**
@@ -181,6 +208,11 @@ function musiclinkd_upsert_wc_service_product(array $service) {
         'post_type'    => 'product',
     );
 
+    $vendor_id = musiclinkd_find_vendor_user_id($creator_id);
+    if ($vendor_id) {
+        $post_data['post_author'] = $vendor_id;
+    }
+
     $is_new = false;
     if ($existing_id) {
         $post_data['ID'] = $existing_id;
@@ -206,6 +238,27 @@ function musiclinkd_upsert_wc_service_product(array $service) {
 
     // Assign Category: Creative Audio Services (Cat ID 274)
     wp_set_object_terms($product_id, array(274), 'product_cat', false);
+
+    // Assign Listing Type
+    wp_set_object_terms($product_id, array('Creative Audio Service'), 'listing_type', false);
+
+    // Assign Amenity terms if specified in service
+    $service_amenities = !empty($service['amenity_slugs']) && is_array($service['amenity_slugs']) ? $service['amenity_slugs'] : array();
+    if (!empty($service_amenities)) {
+        $formatted_amenities = array_map(function ($a) {
+            return ucwords(str_replace('_', ' ', $a));
+        }, $service_amenities);
+        wp_set_object_terms($product_id, $formatted_amenities, 'amenity', false);
+    }
+    if (!empty($service['turnaround'])) {
+        update_post_meta($product_id, '_service_turnaround', sanitize_text_field($service['turnaround']));
+    }
+    if (!empty($service['min_hours'])) {
+        update_post_meta($product_id, '_service_min_hours', intval($service['min_hours']));
+    }
+    if (!empty($service['notice'])) {
+        update_post_meta($product_id, '_service_notice', sanitize_text_field($service['notice']));
+    }
 
     // Sync to WC product lookup table
     if (function_exists('wc_update_product_lookup_tables')) {
@@ -270,6 +323,11 @@ function musiclinkd_upsert_wc_bookable_product(array $bookable) {
         'post_type'    => 'product',
     );
 
+    $vendor_id = musiclinkd_find_vendor_user_id($owner_id);
+    if ($vendor_id) {
+        $post_data['post_author'] = $vendor_id;
+    }
+
     $is_new = false;
     if ($existing_id) {
         $post_data['ID'] = $existing_id;
@@ -296,9 +354,22 @@ function musiclinkd_upsert_wc_bookable_product(array $bookable) {
     update_post_meta($product_id, '_mwb_booking_type', 'hourly');
     update_post_meta($product_id, '_bookable_operating_hours', $hours);
     update_post_meta($product_id, '_bookable_amenities', wp_json_encode($amenities));
+    update_post_meta($product_id, '_cancellation_policy', sanitize_text_field($bookable['cancellation_policy'] ?? ''));
+    update_post_meta($product_id, '_notice_hours', intval($bookable['notice_hours'] ?? 0));
 
     // Assign Category: Studio Rooms & Spaces (Cat ID 273)
     wp_set_object_terms($product_id, array(273), 'product_cat', false);
+
+    // Assign Listing Type (Rentals & Hourly Studio Booking)
+    wp_set_object_terms($product_id, array('Hourly Studio Rental'), 'listing_type', false);
+
+    // Assign Amenity taxonomy terms
+    if (!empty($amenities)) {
+        $formatted_amenities = array_map(function ($a) {
+            return ucwords(str_replace('_', ' ', $a));
+        }, $amenities);
+        wp_set_object_terms($product_id, $formatted_amenities, 'amenity', false);
+    }
 
     if (function_exists('wc_update_product_lookup_tables')) {
         wc_update_product_lookup_tables($product_id);
@@ -372,9 +443,24 @@ function musiclinkd_upsert_wc_gear_product(array $item) {
     update_post_meta($product_id, '_regular_price', $price);
     update_post_meta($product_id, '_stock_status', 'instock');
 
-    // Category: Gear Rentals (271) vs Gear Sales (272)
-    $cat_id = ($kind === 'sell' || $kind === 'sale') ? 272 : 271;
+    // Category & Listing Type Mapping (Rentals, Leases, Licensing, Sales)
+    $cat_id = 271; // Default Gear Rentals
+    $listing_type_term = 'Gear & Backline Rental';
+
+    $lower_title = strtolower($title);
+    if (strpos($lower_title, 'license') !== false || strpos($lower_title, 'beat') !== false) {
+        $cat_id = 296; // Beat & Music Licensing Leases
+        $listing_type_term = 'Beat & Stem License Lease';
+    } elseif ($kind === 'lease' || strpos($lower_title, 'lease') !== false) {
+        $cat_id = 295; // Gear Leases
+        $listing_type_term = 'Equipment & Console Lease';
+    } elseif ($kind === 'sell' || $kind === 'sale' || (strpos($lower_title, 'rental') === false && $price > 20000)) {
+        $cat_id = 272; // Gear Sales
+        $listing_type_term = 'Direct Gear Sale';
+    }
+
     wp_set_object_terms($product_id, array($cat_id), 'product_cat', false);
+    wp_set_object_terms($product_id, array($listing_type_term), 'listing_type', false);
 
     if (function_exists('wc_update_product_lookup_tables')) {
         wc_update_product_lookup_tables($product_id);

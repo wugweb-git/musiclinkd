@@ -64,7 +64,7 @@ function musiclinkd_register_profiles_cpt() {
     register_post_type('profile', $args);
 
     // Taxonomy: User Flow (Talent vs Business)
-    register_taxonomy('user_flow', array('profile'), array(
+    register_taxonomy('user_flow', array('profile', 'aw_listing'), array(
         'labels'            => array(
             'name'          => __('User Flows', 'musiclinkd'),
             'singular_name' => __('User Flow', 'musiclinkd'),
@@ -81,7 +81,7 @@ function musiclinkd_register_profiles_cpt() {
     ));
 
     // Taxonomy: Person Types & Roles (from taxonomy_options category person_types)
-    register_taxonomy('person_type', array('profile'), array(
+    register_taxonomy('person_type', array('profile', 'aw_listing', 'product'), array(
         'labels'            => array(
             'name'          => __('Person Types & Roles', 'musiclinkd'),
             'singular_name' => __('Person Type', 'musiclinkd'),
@@ -102,7 +102,7 @@ function musiclinkd_register_profiles_cpt() {
     ));
 
     // Taxonomy: Genres
-    register_taxonomy('genre', array('profile'), array(
+    register_taxonomy('genre', array('profile', 'aw_listing', 'product'), array(
         'labels'            => array(
             'name'          => __('Genres', 'musiclinkd'),
             'singular_name' => __('Genre', 'musiclinkd'),
@@ -118,8 +118,8 @@ function musiclinkd_register_profiles_cpt() {
         'rewrite'           => array('slug' => 'profiles/genre'),
     ));
 
-    // Taxonomy: Cities
-    register_taxonomy('city', array('profile'), array(
+    // Taxonomy: Cities (applies to profiles, DirectoryWeb listings & WooCommerce products)
+    register_taxonomy('city', array('profile', 'aw_listing', 'product'), array(
         'labels'            => array(
             'name'          => __('Cities', 'musiclinkd'),
             'singular_name' => __('City', 'musiclinkd'),
@@ -136,7 +136,7 @@ function musiclinkd_register_profiles_cpt() {
     ));
 
     // Taxonomy: Instruments
-    register_taxonomy('instrument', array('profile'), array(
+    register_taxonomy('instrument', array('profile', 'aw_listing', 'product'), array(
         'labels'            => array(
             'name'          => __('Instruments', 'musiclinkd'),
             'singular_name' => __('Instrument', 'musiclinkd'),
@@ -151,7 +151,88 @@ function musiclinkd_register_profiles_cpt() {
         'show_in_rest'      => true,
         'rewrite'           => array('slug' => 'profiles/instrument'),
     ));
+
+    // Taxonomy: Studio & Facility Amenities (applies to profiles, WooCommerce products & DirectoryWeb listings)
+    register_taxonomy('amenity', array('profile', 'product', 'aw_listing'), array(
+        'labels'            => array(
+            'name'          => __('Studio Amenities', 'musiclinkd'),
+            'singular_name' => __('Amenity', 'musiclinkd'),
+            'search_items'  => __('Search Amenities', 'musiclinkd'),
+            'all_items'     => __('All Amenities', 'musiclinkd'),
+            'menu_name'     => __('Amenities', 'musiclinkd'),
+        ),
+        'hierarchical'      => false,
+        'show_ui'           => true,
+        'show_admin_column' => true,
+        'query_var'         => true,
+        'show_in_rest'      => true,
+        'rewrite'           => array('slug' => 'amenity'),
+    ));
+
+    // Taxonomy: Equipment Categories (Audio Hardware, Microphones, Synths, PA, etc.)
+    register_taxonomy('equipment_category', array('product', 'profile', 'aw_listing'), array(
+        'labels'            => array(
+            'name'          => __('Equipment Categories', 'musiclinkd'),
+            'singular_name' => __('Equipment Category', 'musiclinkd'),
+            'search_items'  => __('Search Equipment Categories', 'musiclinkd'),
+            'all_items'     => __('All Equipment Categories', 'musiclinkd'),
+            'menu_name'     => __('Equipment Categories', 'musiclinkd'),
+        ),
+        'hierarchical'      => true,
+        'show_ui'           => true,
+        'show_admin_column' => true,
+        'query_var'         => true,
+        'show_in_rest'      => true,
+        'rewrite'           => array('slug' => 'equipment-category'),
+    ));
+
+    // Taxonomy: Listing & Agreement Types (Rentals, Leases, Services, Sales)
+    register_taxonomy('listing_type', array('product', 'profile', 'aw_listing'), array(
+        'labels'            => array(
+            'name'          => __('Listing & Rental Types', 'musiclinkd'),
+            'singular_name' => __('Listing Type', 'musiclinkd'),
+            'search_items'  => __('Search Listing Types', 'musiclinkd'),
+            'all_items'     => __('All Listing Types', 'musiclinkd'),
+            'menu_name'     => __('Listing Types', 'musiclinkd'),
+        ),
+        'hierarchical'      => true,
+        'show_ui'           => true,
+        'show_admin_column' => true,
+        'query_var'         => true,
+        'show_in_rest'      => true,
+        'rewrite'           => array('slug' => 'listing-type'),
+    ));
+
+    // Register all cross-post-type associations explicitly
+    $music_taxonomies = array('user_flow', 'person_type', 'genre', 'city', 'instrument', 'amenity', 'equipment_category', 'listing_type');
+    foreach ($music_taxonomies as $tax) {
+        register_taxonomy_for_object_type($tax, 'profile');
+        register_taxonomy_for_object_type($tax, 'aw_listing');
+        if (in_array($tax, array('amenity', 'listing_type', 'equipment_category', 'city', 'genre', 'person_type', 'instrument'))) {
+            register_taxonomy_for_object_type($tax, 'product');
+        }
+    }
 }
+
+/**
+ * Filter DirectoryWeb's native services filter to expose MusicLinkd rentals, leases & services.
+ */
+add_filter('directoryweb_services', function($services) {
+    return array(
+        'hourly-studio-rental' => __('Hourly Studio Rental', 'musiclinkd'),
+        'daily-studio-rental'  => __('Daily Studio Rental', 'musiclinkd'),
+        'weekly-rental'        => __('Weekly Equipment Rental', 'musiclinkd'),
+        'gear-rental'          => __('Gear & Backline Rental', 'musiclinkd'),
+        'rehearsal-rental'     => __('Rehearsal Jam Room Rental', 'musiclinkd'),
+        'studio-lease'         => __('Studio & Lockout Lease', 'musiclinkd'),
+        'gear-lease'           => __('Equipment & Console Lease', 'musiclinkd'),
+        'music-lease'          => __('Beat & Stem License Lease', 'musiclinkd'),
+        'recording'            => __('Recording & Tracking', 'musiclinkd'),
+        'mixing-mastering'     => __('Mixing & Mastering', 'musiclinkd'),
+        'music-production'     => __('Music Production', 'musiclinkd'),
+        'artist-development'   => __('Artist Development', 'musiclinkd'),
+    );
+});
 
 /**
  * Register Native Post Meta for REST API exposure.
@@ -199,10 +280,14 @@ function musiclinkd_register_profile_meta() {
         'capacity'         => 'integer',
         'founded_year'     => 'integer',
         'legal_name'       => 'string',
-        'amenities'        => 'string',
-        'equipment_list'   => 'string',
-        'venue_features'   => 'string',
-        'policies'         => 'string',
+        'amenities'            => 'string',
+        'equipment_list'       => 'string',
+        'venue_features'       => 'string',
+        'policies'             => 'string',
+        'cancellation_policy'  => 'string',
+        'booking_policies'     => 'string',
+        'min_session_hours'    => 'integer',
+        'notice_hours'         => 'integer',
     );
 
     foreach ($meta_fields as $field => $type) {
@@ -458,6 +543,39 @@ function musiclinkd_register_scf_profile_fields() {
                 'rows'          => 2,
             ),
             array(
+                'key'           => 'field_profile_amenities',
+                'label'         => __('Studio Amenities', 'musiclinkd'),
+                'name'          => 'amenities',
+                'type'          => 'textarea',
+                'rows'          => 2,
+                'instructions'  => __('Verified facility amenities (e.g. vocal booth, air conditioning, parking).', 'musiclinkd'),
+            ),
+            array(
+                'key'           => 'field_profile_booking_policies',
+                'label'         => __('Booking Terms & Availability Specs', 'musiclinkd'),
+                'name'          => 'booking_policies',
+                'type'          => 'textarea',
+                'rows'          => 2,
+            ),
+            array(
+                'key'           => 'field_profile_cancellation_policy',
+                'label'         => __('Cancellation Policy', 'musiclinkd'),
+                'name'          => 'cancellation_policy',
+                'type'          => 'text',
+            ),
+            array(
+                'key'           => 'field_profile_min_session_hours',
+                'label'         => __('Minimum Session Hours', 'musiclinkd'),
+                'name'          => 'min_session_hours',
+                'type'          => 'number',
+            ),
+            array(
+                'key'           => 'field_profile_notice_hours',
+                'label'         => __('Advance Notice Hours', 'musiclinkd'),
+                'name'          => 'notice_hours',
+                'type'          => 'number',
+            ),
+            array(
                 'key'           => 'field_profile_supabase_id',
                 'label'         => __('Supabase UUID', 'musiclinkd'),
                 'name'          => 'supabase_id',
@@ -535,11 +653,34 @@ function musiclinkd_handle_ingest_taxonomies(WP_REST_Request $request) {
     }
 
     $category_map = array(
-        'person_types' => 'person_type',
-        'genres'       => 'genre',
-        'cities'       => 'city',
-        'instruments'  => 'instrument',
+        'person_types'         => 'person_type',
+        'genres'               => 'genre',
+        'cities'               => 'city',
+        'instruments'          => 'instrument',
+        'amenities'            => 'amenity',
+        'equipment_categories' => 'equipment_category',
+        'pricing_models'       => 'listing_type',
+        'business_services'    => 'listing_type',
     );
+
+    // Seed canonical Lease and Rental terms in listing_type taxonomy
+    $canonical_listing_types = array(
+        'hourly-studio-rental'    => __('Hourly Studio Rental', 'musiclinkd'),
+        'daily-studio-rental'     => __('Daily Studio Rental', 'musiclinkd'),
+        'weekly-rental'           => __('Weekly Rental', 'musiclinkd'),
+        'monthly-studio-lease'    => __('Monthly Studio Lease', 'musiclinkd'),
+        'commercial-lease'        => __('Commercial Studio Lockout Lease', 'musiclinkd'),
+        'gear-rental'             => __('Gear & Backline Rental', 'musiclinkd'),
+        'gear-lease'              => __('Equipment & Console Lease', 'musiclinkd'),
+        'music-lease'             => __('Beat & Stem License Lease', 'musiclinkd'),
+        'creative-audio-service'  => __('Creative Audio Service', 'musiclinkd'),
+        'direct-gear-sale'        => __('Direct Gear Sale', 'musiclinkd'),
+    );
+    foreach ($canonical_listing_types as $lt_slug => $lt_name) {
+        if (!term_exists($lt_name, 'listing_type')) {
+            wp_insert_term($lt_name, 'listing_type', array('slug' => $lt_slug));
+        }
+    }
 
     $created = 0;
     $existing = 0;
@@ -786,6 +927,77 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
             $gutenberg_content .= '<!-- /wp:group -->' . "\n";
         }
 
+        // Studio Amenities & Gear Specs Block
+        $amenities = is_array($profile['amenities'] ?? null) ? $profile['amenities'] : (is_array($profile['business']['amenities'] ?? null) ? $profile['business']['amenities'] : array());
+        if (!empty($profile['bookables']) && is_array($profile['bookables'])) {
+            foreach ($profile['bookables'] as $bk) {
+                if (!empty($bk['amenities']) && is_array($bk['amenities'])) {
+                    $amenities = array_merge($amenities, $bk['amenities']);
+                }
+            }
+        }
+        $amenities = array_values(array_unique(array_filter($amenities)));
+
+        $eq_list = is_array($profile['equipment'] ?? null) ? $profile['equipment'] : (is_array($profile['equipment_list'] ?? null) ? $profile['equipment_list'] : array());
+        if (!empty($amenities) || !empty($eq_list)) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            $gutenberg_content .= '<!-- wp:heading {"level":3,"style":{"typography":{"fontSize":"1.15rem"}}} -->' . "\n";
+            $gutenberg_content .= '<h3 style="font-size:1.15rem;margin:0 0 10px 0;">🎙️ Studio Amenities & Gear Specs</h3>' . "\n";
+            $gutenberg_content .= '<!-- /wp:heading -->' . "\n";
+            if (!empty($amenities)) {
+                $amenity_labels = array_map(function($a) {
+                    return '✓ ' . ucwords(str_replace('_', ' ', $a));
+                }, array_slice($amenities, 0, 8));
+                $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.95rem"}}} -->' . "\n";
+                $gutenberg_content .= '<p style="font-size:0.95rem;margin:0 0 8px 0;"><strong>Verified Amenities:</strong> ' . esc_html(implode(' · ', $amenity_labels)) . '</p>' . "\n";
+                $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            }
+            if (!empty($eq_list)) {
+                $eq_names = array();
+                foreach (array_slice($eq_list, 0, 8) as $eq_item) {
+                    $eq_names[] = is_array($eq_item) ? ($eq_item['name'] ?? '') : (string) $eq_item;
+                }
+                $eq_names = array_filter($eq_names);
+                if (!empty($eq_names)) {
+                    $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.9rem"}}} -->' . "\n";
+                    $gutenberg_content .= '<p style="font-size:0.9rem;margin:0;opacity:0.85;">🎛️ <strong>In-House Gear:</strong> ' . esc_html(implode(', ', $eq_names)) . '</p>' . "\n";
+                    $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+                }
+            }
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
+        // Booking Terms & Session Policies Block
+        $cancellation_policy = sanitize_text_field($profile['cancellation_policy'] ?? ($profile['business']['cancellation_policy'] ?? ''));
+        $notice_hours = intval($profile['notice_hours'] ?? ($profile['business']['notice_hours'] ?? 0));
+        $min_session_hours = intval($profile['min_session_hours'] ?? ($profile['min_hours'] ?? 0));
+
+        $b_terms = array();
+        if ($hourly_rate > 0) $b_terms[] = 'Rate: ₹' . number_format($hourly_rate) . ' / ' . esc_html($profile['rate_unit'] ?? 'hour');
+        if ($min_session_hours > 0) $b_terms[] = 'Min Session: ' . $min_session_hours . ' hrs';
+        if ($notice_hours > 0) $b_terms[] = 'Notice: ' . $notice_hours . ' hrs';
+        $b_terms[] = 'Direct Peer-to-Peer Agreement (0% Platform Fee)';
+
+        if ($hourly_rate > 0 || $cancellation_policy || $notice_hours > 0 || $min_session_hours > 0) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            $gutenberg_content .= '<!-- wp:heading {"level":3,"style":{"typography":{"fontSize":"1.15rem"}}} -->' . "\n";
+            $gutenberg_content .= '<h3 style="font-size:1.15rem;margin:0 0 10px 0;">📅 Booking Policies & Session Terms</h3>' . "\n";
+            $gutenberg_content .= '<!-- /wp:heading -->' . "\n";
+            $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.95rem"}}} -->' . "\n";
+            $gutenberg_content .= '<p style="font-size:0.95rem;margin:0 0 6px 0;">' . esc_html(implode(' · ', $b_terms)) . '</p>' . "\n";
+            $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            if ($cancellation_policy) {
+                $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.85rem"}}} -->' . "\n";
+                $gutenberg_content .= '<p style="font-size:0.85rem;margin:0;opacity:0.8;">🛡️ <strong>Cancellation:</strong> ' . esc_html($cancellation_policy) . '</p>' . "\n";
+                $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            }
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
         $gutenberg_content .= '</div>' . "\n";
         $gutenberg_content .= '<!-- /wp:group -->';
 
@@ -957,9 +1169,41 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
         if ($legal_name) {
             update_post_meta($post_id, 'legal_name', $legal_name);
         }
-        if (!empty($profile['amenities']) && is_array($profile['amenities'])) {
-            update_post_meta($post_id, 'amenities', wp_json_encode($profile['amenities']));
+
+        // Store Booking Terms & Cancellation Policies
+        update_post_meta($post_id, 'cancellation_policy', $cancellation_policy);
+        update_post_meta($post_id, 'notice_hours', $notice_hours);
+        update_post_meta($post_id, 'min_session_hours', $min_session_hours);
+        $booking_policies_str = !empty($b_terms) ? implode(' · ', $b_terms) : 'Direct Peer-to-Peer Agreement (0% Platform Fee)';
+        if ($cancellation_policy) {
+            $booking_policies_str .= ' | Cancellation: ' . $cancellation_policy;
         }
+        update_post_meta($post_id, 'booking_policies', $booking_policies_str);
+        $profile['booking_policies'] = $booking_policies_str;
+
+        // Store Amenities & Facilities
+        if (!empty($amenities)) {
+            update_post_meta($post_id, 'amenities', wp_json_encode($amenities));
+            $formatted_amenities = array_map(function ($a) {
+                return ucwords(str_replace('_', ' ', $a));
+            }, $amenities);
+            wp_set_object_terms($post_id, $formatted_amenities, 'amenity', false);
+            $amenities_summary = implode(', ', $formatted_amenities);
+            update_post_meta($post_id, 'amenities_summary', $amenities_summary);
+            $profile['amenities_summary'] = $amenities_summary;
+
+            // Also link amenity terms to all WooCommerce products owned by this profile
+            $owned_product_ids = $wpdb->get_col($wpdb->prepare(
+                "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ('_owner_profile_id', '_creator_profile_id') AND meta_value = %s",
+                $supabase_id
+            ));
+            if (!empty($owned_product_ids)) {
+                foreach ($owned_product_ids as $p_id) {
+                    wp_set_object_terms((int) $p_id, $formatted_amenities, 'amenity', false);
+                }
+            }
+        }
+
         if (!empty($profile['equipment_list']) && is_array($profile['equipment_list'])) {
             update_post_meta($post_id, 'equipment_list', wp_json_encode($profile['equipment_list']));
         }
@@ -1247,12 +1491,14 @@ function musiclinkd_ensure_fluentcrm_custom_fields() {
         array('label' => 'Community Rating',             'slug' => 'rating_reviews',       'type' => 'text'),
 
         // Portfolio, Services & Equipment
-        array('label' => 'Portfolio & Published Works',  'slug' => 'portfolio_summary',        'type' => 'textarea'),
-        array('label' => 'Offered Services & Packages',  'slug' => 'services_summary',         'type' => 'textarea'),
-        array('label' => 'Studio Equipment & Amenities', 'slug' => 'equipment_summary',        'type' => 'textarea'),
-        array('label' => 'Active Collaborations & Bands', 'slug' => 'collaborations_summary', 'type' => 'textarea'),
-        array('label' => 'Verified Reviews & Feedback',  'slug' => 'reviews_summary',         'type' => 'textarea'),
-        array('label' => 'Work Modes & Delivery',        'slug' => 'work_modes',               'type' => 'text'),
+        array('label' => 'Portfolio & Published Works',      'slug' => 'portfolio_summary',        'type' => 'textarea'),
+        array('label' => 'Offered Services & Packages',      'slug' => 'services_summary',         'type' => 'textarea'),
+        array('label' => 'Studio Equipment & Gear',          'slug' => 'equipment_summary',        'type' => 'textarea'),
+        array('label' => 'Verified Amenities & Facilities',  'slug' => 'amenities_summary',        'type' => 'textarea'),
+        array('label' => 'Booking Policies & Terms',         'slug' => 'booking_policies',         'type' => 'textarea'),
+        array('label' => 'Active Collaborations & Bands',    'slug' => 'collaborations_summary',   'type' => 'textarea'),
+        array('label' => 'Verified Reviews & Feedback',      'slug' => 'reviews_summary',         'type' => 'textarea'),
+        array('label' => 'Work Modes & Delivery',            'slug' => 'work_modes',               'type' => 'text'),
 
         // Disciplines & Location
         array('label' => 'Primary Disciplines / Roles',  'slug' => 'person_types',         'type' => 'text'),
@@ -1431,6 +1677,8 @@ function musiclinkd_enrich_all_fluentcrm_subscribers() {
             'portfolio_summary'      => $portfolio_summary,
             'services_summary'       => $services_summary,
             'equipment_summary'      => $equipment_summary,
+            'amenities_summary'      => $post_id ? (get_post_meta($post_id, 'amenities_summary', true) ?: '') : '',
+            'booking_policies'       => $post_id ? (get_post_meta($post_id, 'booking_policies', true) ?: '') : '',
             'collaborations_summary' => $collab_summary,
             'reviews_summary'        => $rev_summary,
             'work_modes'          => is_array($work_modes) ? implode(', ', $work_modes) : ($work_modes ?: 'In-person & Remote'),

@@ -63,7 +63,7 @@ def send_catalog_batch(services=None, bookables=None, gear=None):
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=35) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             return data.get("stats", {})
     except urllib.error.HTTPError as e:
@@ -82,20 +82,32 @@ def run_catalog_sync():
 
     print(f"\n📦 Catalog Summary: {len(services)} Services, {len(bookables)} Bookables, {len(gear)} Gear Items.")
 
-    # 1. Ingest Bookables in one batch
+    # 1. Ingest Bookables in batches of 10
+    total_bookables_synced = 0
     if bookables:
-        print(f"  Uploading {len(bookables)} Bookables to 'Studio Rooms & Spaces' (Cat 273)...")
-        b_stats = send_catalog_batch(bookables=bookables)
-        print(f"  ✓ Bookables synced: {b_stats.get('bookables', {})}")
+        bk_batch_size = 10
+        print(f"  Uploading {len(bookables)} Bookables in batches of {bk_batch_size}...")
+        for i in range(0, len(bookables), bk_batch_size):
+            batch = bookables[i:i + bk_batch_size]
+            b_stats = send_catalog_batch(bookables=batch)
+            res = b_stats.get('bookables', {})
+            total_bookables_synced += res.get('created', 0) + res.get('updated', 0)
+            print(f"    ✓ Bookables batch {i // bk_batch_size + 1}: {res}")
 
-    # 2. Ingest Gear in one batch
+    # 2. Ingest Gear in batches of 10
+    total_gear_synced = 0
     if gear:
-        print(f"  Uploading {len(gear)} Gear Listings to 'Gear Rentals / Sales' (Cat 271/272)...")
-        g_stats = send_catalog_batch(gear=gear)
-        print(f"  ✓ Gear synced: {g_stats.get('gear', {})}")
+        gear_batch_size = 10
+        print(f"  Uploading {len(gear)} Gear Listings in batches of {gear_batch_size}...")
+        for i in range(0, len(gear), gear_batch_size):
+            batch = gear[i:i + gear_batch_size]
+            g_stats = send_catalog_batch(gear=batch)
+            res = g_stats.get('gear', {})
+            total_gear_synced += res.get('created', 0) + res.get('updated', 0)
+            print(f"    ✓ Gear batch {i // gear_batch_size + 1}: {res}")
 
-    # 3. Ingest Services in batches of 40
-    batch_size = 40
+    # 3. Ingest Services in batches of 15
+    batch_size = 15
     total_services_created = 0
     total_services_updated = 0
 
@@ -104,15 +116,16 @@ def run_catalog_sync():
         batch = services[i:i + batch_size]
         batch_num = (i // batch_size) + 1
         total_batches = (len(services) + batch_size - 1) // batch_size
-        print(f"    Batch {batch_num}/{total_batches} ({len(batch)} services)...")
         s_stats = send_catalog_batch(services=batch)
         s_res = s_stats.get('services', {})
         total_services_created += s_res.get('created', 0)
         total_services_updated += s_res.get('updated', 0)
+        print(f"    ✓ Services batch {batch_num}/{total_batches} ({len(batch)} items): +{s_res.get('created', 0)} created, ~{s_res.get('updated', 0)} updated.")
 
     print(f"\n🎉 Catalog Ingestion Complete!")
-    print(f"  - Bookables Synced: {len(bookables)}")
-    print(f"  - Gear Items Synced: {len(gear)}")
+    print(f"  - Bookables Synced: {total_bookables_synced}")
+    print(f"  - Gear Items Synced: {total_gear_synced}")
+    print(f"  - Services Synced: {total_services_created} created, {total_services_updated} updated.")
     print(f"  - Services Synced: {total_services_created} created, {total_services_updated} updated.")
 
     # Write summary to docs/logs/catalog-sync.json

@@ -285,6 +285,16 @@ propagate what a previous doc says without checking.
         - Structured JSON postmeta persisted: `profile_portfolio`, `profile_services`, `profile_collabs`, `profile_bands`, `profile_reviews`.
         - Native Gutenberg block generation for all 4 relations: renders responsive cards in `/wp-admin/post.php` for Creative Services, Portfolio Works & Tracks, Active Collaborations & Bands, and Verified Peer Reviews.
         - Synchronized FluentCRM native custom contact fields: registered `collaborations_summary` and `reviews_summary`, populating them across all 140 creator contacts in `wp_fc_subscriber_meta`.
+    - **Studio Amenities & Booking Terms Architecture (2026-11-28):**
+      - **Amenities Taxonomy & SCF Mapping:** Registered `amenity` taxonomy on `profile`, `product`, and `aw_listing`. Ingested 33 studio & facility amenities (Dolby Atmos, Vocal Booth, Live Room, 24x7 Access, Valet Parking, Rehearsal Room, AC, Fiber Internet, etc.) from Supabase `taxonomy_options` and mapped them across studio profiles and WooCommerce bookable room products.
+      - **Booking Policies & Session Terms:** Mapped cancellation policies, advance notice hours, and minimum session hours from `bookables`, `profile_business`, and `profile_services` into postmeta (`cancellation_policy`, `notice_hours`, `min_session_hours`, `booking_policies`). Generated Gutenberg cards in profile `post_content` for *🎙️ Studio Amenities & Gear Specs* and *📅 Booking Policies & Session Terms*.
+      - **FluentCRM Contact Fields:** Registered `amenities_summary` and `booking_policies` in `CustomContactField`, enriching all 140 creator contacts in `wp_fc_subscriber_meta`.
+    - **DirectoryWeb (`aw_listing`) & Lease/Rental Taxonomy Integration (2026-11-28):**
+      - **DirectoryWeb Integration (`aw_listing`):** Synchronized all 140 verified creator profiles and 45 studio businesses into DirectoryWeb's native `aw_listing` post type (`scripts/sync_directoryweb_listings.php`), making `https://musiclinkd.com/directory/` live with rich cards, verified badges (`aw_verified: 1`), Google Maps links, and category filters.
+      - **Cross-Post-Type Taxonomies:** Bound `user_flow`, `person_type`, `genre`, `city`, `instrument`, `amenity`, `equipment_category`, and `listing_type` across `profile`, `product`, and `aw_listing` via `register_taxonomy_for_object_type`.
+      - **Lease & Rental Taxonomies (`listing_type`):** Created hierarchical taxonomy `listing_type` with canonical terms for Rentals (`Hourly Studio Rental`, `Daily Studio Rental`, `Gear & Backline Rental`, `Weekly Rental`, `Rehearsal Jam Room Rental`), Leases (`Monthly Studio Lease`, `Commercial Studio Lockout Lease`, `Equipment & Console Lease`, `Beat & Stem License Lease`), Services (`Creative Audio Service`), and Sales (`Direct Gear Sale`).
+      - **WooCommerce Categories for Leases & Rentals:** Created WooCommerce product categories: `Studio Leases` (ID 294), `Gear Leases` (ID 295), and `Beat & Music Licensing Leases` (ID 296) alongside `Studio Rooms & Spaces` (ID 273), `Gear Rentals` (ID 271), `Creative Audio Services` (ID 274), and `Gear Sales` (ID 272).
+      - **DirectoryWeb Filter Hook:** Filtered `directoryweb_services` in `inc/cpt-profiles.php` to expose all MusicLinkd rentals, leases, and audio services in DirectoryWeb's native directory filters.
 
 
 

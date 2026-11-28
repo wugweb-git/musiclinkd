@@ -94,8 +94,8 @@ def send_batch_to_wordpress(batch):
         return {"error": str(e)}
 
 def fetch_supabase_taxonomies():
-    """Fetches master taxonomy_options (person_types, genres, cities, instruments) from Supabase."""
-    endpoint = f"{SUPABASE_URL}/rest/v1/taxonomy_options?category_key=in.(person_types,genres,cities,instruments)&select=category_key,slug,label"
+    """Fetches master taxonomy_options (person_types, genres, cities, instruments, amenities, equipment, pricing/listing types) from Supabase."""
+    endpoint = f"{SUPABASE_URL}/rest/v1/taxonomy_options?category_key=in.(person_types,genres,cities,instruments,amenities,equipment_categories,pricing_models,business_services)&select=category_key,slug,label&limit=1000"
     req = urllib.request.Request(
         endpoint,
         headers={
@@ -253,6 +253,55 @@ def run_profile_sync():
             p["venue_features"] = biz.get("venue_features", [])
             p["policies"] = biz.get("policies", [])
             p["user_flow"] = "business_user"
+
+        # Aggregate all amenities (business amenities + bookable room amenities + service amenity_slugs)
+        all_amenities = []
+        if p.get("amenities"):
+            all_amenities.extend(p["amenities"] if isinstance(p["amenities"], list) else [])
+        for b in user_bookables:
+            if b.get("amenities") and isinstance(b["amenities"], list):
+                all_amenities.extend(b["amenities"])
+        for s in p.get("services", []):
+            if s.get("amenity_slugs") and isinstance(s["amenity_slugs"], list):
+                all_amenities.extend(s["amenity_slugs"])
+        p["amenities"] = list(dict.fromkeys([str(a).strip() for a in all_amenities if a]))
+
+        # Aggregate Booking Policies & Terms
+        canc = ""
+        for b in user_bookables:
+            if b.get("cancellation_policy"):
+                canc = b["cancellation_policy"]
+                break
+        if not canc and biz and biz.get("policies"):
+            if isinstance(biz["policies"], list):
+                canc = ", ".join([str(pol) for pol in biz["policies"] if pol])
+            else:
+                canc = str(biz["policies"])
+        p["cancellation_policy"] = canc
+
+        notice = 0
+        for b in user_bookables:
+            if b.get("notice_hours"):
+                try:
+                    notice = max(notice, int(b["notice_hours"]))
+                except Exception:
+                    pass
+        for s in p.get("services", []):
+            if s.get("notice"):
+                try:
+                    notice = max(notice, int(str(s["notice"]).replace("h", "").strip()))
+                except Exception:
+                    pass
+        p["notice_hours"] = notice
+
+        min_hrs = 0
+        for s in p.get("services", []):
+            if s.get("min_hours"):
+                try:
+                    min_hrs = max(min_hrs, int(s["min_hours"]))
+                except Exception:
+                    pass
+        p["min_session_hours"] = min_hrs
 
     print(f"✓ Enriched {len(profiles)} profiles with portfolio ({len(portfolio_items)} works), services ({len(services)} services), collabs ({len(collabs)} collabs / {len(bands)} bands), reviews ({len(reviews)} reviews) & business details ({len(biz_by_prof)} studios/venues).")
 
