@@ -300,7 +300,9 @@ propagate what a previous doc says without checking.
       - Removed obsolete staging directory `frontend/guide/_to_delete/` (`preview_bundle.tgz`).
       - Purged unreferenced browser scrape scrap `frontend/guide/_Music Genres and Categories on Apple Music_files/` (5.8 MB).
       - Removed 20.5 MB non-code presentation binary `frontend/guide/MusicLinkd.pptx`.
-      - Purged 422 duplicate asset copies (`*copy*`) in `frontend/website/assets/img/inspiration/`, reclaiming **274 MB** of disk space without affecting referenced originals.
+      - Purged 422 duplicate asset copies (`*copy*`) and 580 untracked reference videos/mockups in `frontend/website/assets/img/inspiration/`, reclaiming over **560 MB** of disk space while keeping all 27 referenced production assets intact.
+      - Removed stale `node_modules` (136 MB) and `bundle.js.map` (4.3 MB) from `frontend/guide/musiclinkd-system/`, reducing `frontend/guide/` to 52 MB.
+      - Overall `frontend/` directory reduced from **817 MB** down to **89 MB** (~728 MB reclaimed).
       - Cleaned `.DS_Store` macOS metadata files across `frontend/`.
     - **WooCommerce Catalog Enrichment, Dokan Vendors & Rank Math SEO (2026-11-28):**
       - **Image & Accessible ALT Text Enrichment:** Built and executed `scripts/enrich_woocommerce_and_seo.php`. Attached high-resolution photography thumbnails (`_thumbnail_id`) to all 288 WooCommerce products and set accessible, keyword-rich ALT descriptions (`_wp_attachment_image_alt`) e.g. `"{Title} — {Listing Type} on MusicLinkd India"`.
