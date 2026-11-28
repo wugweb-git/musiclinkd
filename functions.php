@@ -226,3 +226,10 @@ if (file_exists(get_theme_file_path('/inc/cpt-profiles.php'))) {
 if (file_exists(get_theme_file_path('/inc/class-musiclinkd-seo-analytics.php'))) {
     require_once get_theme_file_path('/inc/class-musiclinkd-seo-analytics.php');
 }
+
+/**
+ * MusicLinkd WooCommerce & Real-Time Supabase Catalog Bridge.
+ */
+if (file_exists(get_theme_file_path('/inc/wc-realtime-catalog-bridge.php'))) {
+    require_once get_theme_file_path('/inc/wc-realtime-catalog-bridge.php');
+}
