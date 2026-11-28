@@ -80,26 +80,14 @@ All public landing, CMS guides, directory listings, marketplace products, and le
 
 See [docs/06-Architecture/domains.md](docs/06-Architecture/domains.md) for deployment ownership, DNS configuration, and live SSL details.
 
-## Backend and Firebase
+## Backend & Ecosystem Architecture
 
-MusicLinkd currently uses the Firebase project `musiclinkd-7ae30` across the Android app, website, and admin surfaces.
+The active ecosystem operates across two synchronized repositories:
+1. **Hostinger WordPress (`musiclinkd`):** Primary production host for `musiclinkd.com`, serving the FSE Block Theme, Headless CMS (`/wp-json/wp/v2/`), DirectoryWeb directory (`/directory/`), WooCommerce Marketplace & WPS Bookings (`/shop/`, `/product/`), Dokan Multi-Vendor storefronts (`/studio/`), and FluentCRM marketing automation.
+2. **Cloudflare Edge / Nitro (`musiclinkd-app`):** Customer PWA & native application engine (`app.musiclinkd.com`) powered by React 19, TanStack Start SSR, and **Supabase PostgreSQL** (`gsqeymhtyzepwcnorjun.supabase.co`) as the live operational database for auth, bookings, messaging, and real-time events.
+3. **Real-time Webhook Bridge:** `POST /wp-json/musiclinkd/v1/webhook` on WordPress automatically synchronizes booking requests, services, and room updates from Supabase into WooCommerce orders and directory records.
 
-Repository-level Firebase configuration includes:
-
-- `firebase.json`
-- `firestore.rules`
-- `firestore.indexes.json`
-- `storage.rules`
-- `remoteconfig.template.json`
-- `.firebaserc`
-
-The Firestore rules and indexes in this repository are the deployed ones
-(`firestore.rules`, `firestore.indexes.json`). The prose schema and
-build/environment guides that used to be linked here lived under `app/docs/`
-and left with the Android application in `1620e46`; they are not in this
-repository and the links to them were dead. For the schema as this repository
-uses it, read the rules file and
-[`admin/docs/architecture/`](admin/docs/architecture/).
+Historical Firebase configuration (`firebase.json`, `firestore.rules`, `storage.rules`, `.firebaserc`) has been archived into [`archive/firebase/`](archive/firebase/) for reference.
 
 ## WordPress Block Theme & Production Website
 

@@ -295,6 +295,12 @@ propagate what a previous doc says without checking.
       - **Lease & Rental Taxonomies (`listing_type`):** Created hierarchical taxonomy `listing_type` with canonical terms for Rentals (`Hourly Studio Rental`, `Daily Studio Rental`, `Gear & Backline Rental`, `Weekly Rental`, `Rehearsal Jam Room Rental`), Leases (`Monthly Studio Lease`, `Commercial Studio Lockout Lease`, `Equipment & Console Lease`, `Beat & Stem License Lease`), Services (`Creative Audio Service`), and Sales (`Direct Gear Sale`).
       - **WooCommerce Categories for Leases & Rentals:** Created WooCommerce product categories: `Studio Leases` (ID 294), `Gear Leases` (ID 295), and `Beat & Music Licensing Leases` (ID 296) alongside `Studio Rooms & Spaces` (ID 273), `Gear Rentals` (ID 271), `Creative Audio Services` (ID 274), and `Gear Sales` (ID 272).
       - **DirectoryWeb Filter Hook:** Filtered `directoryweb_services` in `inc/cpt-profiles.php` to expose all MusicLinkd rentals, leases, and audio services in DirectoryWeb's native directory filters.
+    - **Root Directory Reorganization & Architecture Alignment (2026-11-28):**
+      - Archived `Claude outputs/` (7.2 MB historical AI scratch audits and plans from Sept 2026) into `archive/claude-outputs/`.
+      - Moved manual contact import CSV `fluentcrm_contacts_import.csv` into `docs/logs/`.
+      - Consolidated legacy Firebase root files (`firebase.json`, `firestore.indexes.json`, `firestore.rules`, `storage.rules`, `remoteconfig.template.json`, `.firebaserc`, `.firebase/`) into `archive/firebase/`.
+      - Replaced stale 95-line `CLAUDE.md` with a direct pointer to authoritative `AGENTS.md`.
+      - Updated `README.md` repository map and backend architecture documentation reflecting active Hostinger WP + Cloudflare/Supabase dual-repo architecture.
     - **App Ecosystem Bridge for Directory, Marketplace & Dokan (2026-11-28):**
       - **Public Storefront Access:** Disabled `woocommerce_coming_soon` mode on Hostinger production (`wp option set woocommerce_coming_soon no`), making `/shop/` (288 products) and `/product/:slug/` publicly accessible to visitors.
       - **REST API Read Endpoints for Web App:** Registered 3 public JSON endpoints in `inc/wc-realtime-catalog-bridge.php`:
