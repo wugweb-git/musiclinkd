@@ -17,7 +17,8 @@ MusicLinkd is a professional network and marketplace for the music industry, wit
 | `templates/` & `parts/` & `patterns/` | Native Full Site Editing (FSE) block templates, header/footer parts, and landing patterns. |
 | `docs/` | Active architectural documentation (`docs/pending-issues.md`, `docs/06-Architecture/domains.md`, `docs/06-Architecture/module-toggles.md`) and live telemetry (`docs/logs/`). |
 | `scripts/` | Active Python and PHP synchronization workers and automation scripts (`worker_content_sync.py`, `sync_tokens_from_app.py`, `sync_catalog_to_woocommerce.py`, `sync_profiles_from_app.py`, `provision_dokan_vendors.php`, etc.). |
-| `archive/` | Consolidated archive holding legacy Next.js admin (`archive/admin-nextjs/`), static prototype reference (`archive/webapp-prototype/`), historical docs (`archive/docs/`), AI scratch logs (`archive/claude-outputs/`), and decommissioned Firebase configs (`archive/firebase/`). |
+| `frontend/guide/tokens/` | Canonical design tokens (`tokens.json`) audited by CI token parity workers. |
+| `archive/` | Consolidated archive holding legacy Next.js admin (`archive/admin-nextjs/`), static prototype reference (`archive/webapp-prototype/`), historical design guide & Gestalt explorations (`archive/guide-legacy/`), historical docs (`archive/docs/`), AI scratch logs (`archive/claude-outputs/`), and decommissioned Firebase configs (`archive/firebase/`). |
 
 There is no `app/` directory: the customer application engine lives in the dedicated child repository `musiclinkd-app` ([https://github.com/wugweb-git/musiclinkd-9e6ca875](https://github.com/wugweb-git/musiclinkd-9e6ca875)) and deploys to Cloudflare Edge at `app.musiclinkd.com`.
 
