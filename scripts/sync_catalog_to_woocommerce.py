@@ -115,5 +115,23 @@ def run_catalog_sync():
     print(f"  - Gear Items Synced: {len(gear)}")
     print(f"  - Services Synced: {total_services_created} created, {total_services_updated} updated.")
 
+    # Write summary to docs/logs/catalog-sync.json
+    log_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "logs")
+    os.makedirs(log_dir, exist_ok=True)
+    log_file = os.path.join(log_dir, "catalog-sync.json")
+    sync_log = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "bookables_count": len(bookables),
+        "gear_count": len(gear),
+        "services_total": len(services),
+        "services_created": total_services_created,
+        "services_updated": total_services_updated,
+        "status": "success",
+    }
+    with open(log_file, "w") as f:
+        json.dump(sync_log, f, indent=2)
+    print(f"✓ Saved sync telemetry to {log_file}")
+
 if __name__ == "__main__":
+    from datetime import datetime, timezone
     run_catalog_sync()
