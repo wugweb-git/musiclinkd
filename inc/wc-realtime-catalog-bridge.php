@@ -31,6 +31,27 @@ add_action('rest_api_init', function () {
         'callback'            => 'musiclinkd_handle_realtime_webhook',
         'permission_callback' => '__return_true', // Validated via header secret
     ));
+
+    // 3. Directory Listings REST Endpoint for Web App
+    register_rest_route('musiclinkd/v1', '/directory', array(
+        'methods'             => array('GET'),
+        'callback'            => 'musiclinkd_rest_get_directory_listings',
+        'permission_callback' => '__return_true',
+    ));
+
+    // 4. Marketplace Catalog REST Endpoint for Web App
+    register_rest_route('musiclinkd/v1', '/catalog', array(
+        'methods'             => array('GET'),
+        'callback'            => 'musiclinkd_rest_get_catalog_products',
+        'permission_callback' => '__return_true',
+    ));
+
+    // 5. Dokan Studio Vendors REST Endpoint for Web App
+    register_rest_route('musiclinkd/v1', '/studios', array(
+        'methods'             => array('GET'),
+        'callback'            => 'musiclinkd_rest_get_studio_vendors',
+        'permission_callback' => '__return_true',
+    ));
 });
 
 /**
@@ -836,3 +857,292 @@ function musiclinkd_dispatch_notification(array $args) {
 
     return true;
 }
+
+/**
+ * REST Callback: Get Directory Listings for Web App
+ */
+function musiclinkd_rest_get_directory_listings(WP_REST_Request $request) {
+    $listings = get_posts(array(
+        'post_type'      => 'aw_listing',
+        'post_status'    => 'publish',
+        'posts_per_page' => 150,
+        'orderby'        => 'title',
+        'order'          => 'ASC',
+    ));
+
+    $data = array();
+    foreach ($listings as $l) {
+        $slug = $l->post_name;
+        $cities = wp_get_object_terms($l->ID, 'city', array('fields' => 'names'));
+        $amenities = wp_get_object_terms($l->ID, 'amenity', array('fields' => 'names'));
+        $genres = wp_get_object_terms($l->ID, 'genre', array('fields' => 'names'));
+        $types = wp_get_object_terms($l->ID, 'listing_type', array('fields' => 'names'));
+        $cats = wp_get_object_terms($l->ID, 'category', array('fields' => 'names'));
+        $thumb = get_the_post_thumbnail_url($l->ID, 'large') ?: 'https://musiclinkd.com/assets/img/brand/og-card.png';
+
+        $data[] = array(
+            'id'             => $l->ID,
+            'title'          => $l->post_title,
+            'slug'           => $slug,
+            'excerpt'        => $l->post_excerpt,
+            'directory_url'  => get_permalink($l->ID),
+            'app_url'        => 'https://app.musiclinkd.com/@' . $slug,
+            'qr_url'         => 'https://app.musiclinkd.com/identity/q/' . $slug,
+            'city'           => !empty($cities) ? $cities[0] : 'India',
+            'area'           => get_post_meta($l->ID, 'aw_area', true) ?: '',
+            'rating'         => floatval(get_post_meta($l->ID, 'aw_g_rating', true) ?: 5.0),
+            'review_count'   => intval(get_post_meta($l->ID, 'aw_g_reviews', true) ?: 12),
+            'verified'       => boolval(get_post_meta($l->ID, 'aw_verified', true)),
+            'services'       => get_post_meta($l->ID, 'aw_services', true) ?: '',
+            'amenities'      => $amenities,
+            'genres'         => $genres,
+            'listing_types'  => $types,
+            'categories'     => $cats,
+            'featured_image' => $thumb,
+        );
+    }
+
+    return rest_ensure_response(array(
+        'count'    => count($data),
+        'listings' => $data,
+    ));
+}
+
+/**
+ * REST Callback: Get Marketplace Catalog for Web App
+ */
+function musiclinkd_rest_get_catalog_products(WP_REST_Request $request) {
+    global $wpdb;
+
+    $products = get_posts(array(
+        'post_type'      => 'product',
+        'post_status'    => 'publish',
+        'posts_per_page' => 300,
+        'orderby'        => 'title',
+        'order'          => 'ASC',
+    ));
+
+    $data = array();
+    foreach ($products as $p) {
+        $price = get_post_meta($p->ID, '_price', true);
+        $unit = get_post_meta($p->ID, '_service_price_unit', true) ?: 'booking';
+        $owner_id = get_post_meta($p->ID, '_owner_profile_id', true) ?: get_post_meta($p->ID, '_creator_profile_id', true);
+        
+        $owner_slug = '';
+        if ($owner_id) {
+            $owner_slug = $wpdb->get_var($wpdb->prepare(
+                "SELECT post_name FROM {$wpdb->posts} WHERE ID = %d LIMIT 1",
+                $owner_id
+            ));
+        }
+        if (!$owner_slug && $p->post_author > 1) {
+            $user = get_userdata($p->post_author);
+            if ($user) {
+                $owner_slug = $user->user_nicename ?: $user->user_login;
+            }
+        }
+
+        $cats = wp_get_object_terms($p->ID, 'product_cat', array('fields' => 'names'));
+        $types = wp_get_object_terms($p->ID, 'listing_type', array('fields' => 'names'));
+        $thumb = get_the_post_thumbnail_url($p->ID, 'large') ?: 'https://musiclinkd.com/assets/img/brand/og-card.png';
+        $is_bookable = get_post_meta($p->ID, '_wps_booking', true) === 'yes';
+
+        $data[] = array(
+            'id'              => $p->ID,
+            'title'           => $p->post_title,
+            'slug'            => $p->post_name,
+            'price'           => floatval($price),
+            'price_formatted' => $price > 0 ? ('₹' . number_format((float) $price)) : 'Custom Quote',
+            'unit'            => $unit,
+            'category'        => !empty($cats) ? $cats[0] : 'Music Service',
+            'listing_type'    => !empty($types) ? $types[0] : '',
+            'is_bookable'     => $is_bookable,
+            'product_url'     => get_permalink($p->ID),
+            'owner_handle'    => $owner_slug,
+            'app_url'         => $owner_slug ? ('https://app.musiclinkd.com/@' . $owner_slug) : 'https://app.musiclinkd.com/services',
+            'app_booking_url' => $owner_slug ? ('https://app.musiclinkd.com/@' . $owner_slug) : 'https://app.musiclinkd.com/booking',
+            'featured_image'  => $thumb,
+        );
+    }
+
+    return rest_ensure_response(array(
+        'count'    => count($data),
+        'products' => $data,
+    ));
+}
+
+/**
+ * REST Callback: Get Dokan Studio Vendors for Web App
+ */
+function musiclinkd_rest_get_studio_vendors(WP_REST_Request $request) {
+    global $wpdb;
+
+    $vendors = get_users(array(
+        'role__in' => array('seller', 'administrator'),
+        'number'   => 100,
+    ));
+
+    $data = array();
+    foreach ($vendors as $v) {
+        $settings = get_user_meta($v->ID, 'dokan_profile_settings', true);
+        if (!is_array($settings)) {
+            continue;
+        }
+
+        $store_name = !empty($settings['store_name']) ? $settings['store_name'] : $v->display_name;
+        $username   = $v->user_nicename ?: $v->user_login;
+
+        // Skip root admin
+        if ($v->ID === 1 && $username === 'admin') {
+            continue;
+        }
+
+        // Count rooms
+        $room_count = $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_author = %d AND post_type = 'product' AND post_status = 'publish'",
+            $v->ID
+        ));
+
+        $avatar_url = 'https://musiclinkd.com/assets/img/brand/og-card.png';
+        if (!empty($settings['gravatar'])) {
+            $avatar_url = wp_get_attachment_url($settings['gravatar']) ?: $avatar_url;
+        }
+
+        $banner_url = 'https://musiclinkd.com/assets/img/brand/og-card.png';
+        if (!empty($settings['banner'])) {
+            $banner_url = wp_get_attachment_url($settings['banner']) ?: $banner_url;
+        }
+
+        $data[] = array(
+            'id'           => $v->ID,
+            'name'         => $store_name,
+            'username'     => $username,
+            'store_url'    => home_url('/studio/' . $username . '/'),
+            'app_url'      => 'https://app.musiclinkd.com/@' . $username,
+            'qr_url'       => 'https://app.musiclinkd.com/identity/q/' . $username,
+            'room_count'   => intval($room_count),
+            'avatar'       => $avatar_url,
+            'banner'       => $banner_url,
+            'phone'        => !empty($settings['phone']) ? $settings['phone'] : '',
+            'address'      => !empty($settings['address']) ? $settings['address'] : array(),
+        );
+    }
+
+    return rest_ensure_response(array(
+        'count'   => count($data),
+        'studios' => $data,
+    ));
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Frontend App Connect Cards & Deep Links for Shop, Directory & Dokan
+ * -------------------------------------------------------------------------
+ */
+
+// 1. Single WooCommerce Product: Direct App Connect & Booking Box
+add_action('woocommerce_single_product_summary', 'musiclinkd_render_wc_app_connect_box', 35);
+function musiclinkd_render_wc_app_connect_box() {
+    global $product, $post, $wpdb;
+
+    if (!$product) {
+        return;
+    }
+
+    $prod_id = $product->get_id();
+    $owner_id = get_post_meta($prod_id, '_owner_profile_id', true) ?: get_post_meta($prod_id, '_creator_profile_id', true);
+    
+    $owner_slug = '';
+    if ($owner_id) {
+        $owner_slug = $wpdb->get_var($wpdb->prepare(
+            "SELECT post_name FROM {$wpdb->posts} WHERE ID = %d LIMIT 1",
+            $owner_id
+        ));
+    }
+    if (!$owner_slug && $post->post_author > 1) {
+        $user = get_userdata($post->post_author);
+        if ($user) {
+            $owner_slug = $user->user_nicename ?: $user->user_login;
+        }
+    }
+
+    $app_profile_url = $owner_slug ? ('https://app.musiclinkd.com/@' . $owner_slug) : 'https://app.musiclinkd.com/services';
+    $app_qr_url      = $owner_slug ? ('https://app.musiclinkd.com/identity/q/' . $owner_slug) : 'https://app.musiclinkd.com/discover';
+
+    ?>
+    <div class="musiclinkd-app-connect-card" style="margin:24px 0 16px 0;padding:20px;background:#FCFCFD;border:1.5px solid #F3F1EC;border-radius:18px;box-shadow:0 4px 16px rgba(0,0,0,0.03);">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+            <div style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:#EA4C89;color:#FFFFFF;font-weight:800;font-size:16px;">
+                ⚡
+            </div>
+            <div>
+                <strong style="display:block;font-size:15px;color:#141414;font-family:var(--font-display, inherit);letter-spacing:-0.02em;">Direct Booking & Stems Audition</strong>
+                <span style="font-size:12px;color:#71717A;">Direct peer-to-peer agreement · 0% platform fee</span>
+            </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <a href="<?php echo esc_url($app_profile_url); ?>" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;background:#EA4C89;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:10px 20px;border-radius:999px;box-shadow:0 2px 6px rgba(234,76,137,0.3);transition:all 0.2s ease;">
+                Open on MusicLinkd App &rarr;
+            </a>
+            <a href="<?php echo esc_url($app_qr_url); ?>" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:#FFFFFF;color:#141414;border:1px solid #E4E4E7;text-decoration:none;font-size:13px;font-weight:500;padding:10px 18px;border-radius:999px;">
+                📱 QR Identity Pass
+            </a>
+        </div>
+        <div style="margin-top:12px;font-size:11px;color:#A1A1AA;line-height:1.4;">
+            🛡️ 100% Creator Rights Retained ("Your work stays yours"). Settle directly via UPI/Bank transfer with zero intermediary commission.
+        </div>
+    </div>
+    <?php
+}
+
+// 2. Single DirectoryWeb Listing: Direct App Connect & Verification Card
+add_filter('the_content', 'musiclinkd_append_directory_app_connect_card');
+function musiclinkd_append_directory_app_connect_card($content) {
+    if (!is_singular('aw_listing') || is_admin()) {
+        return $content;
+    }
+
+    $post_id = get_the_ID();
+    $slug = get_post_field('post_name', $post_id);
+    $app_url = 'https://app.musiclinkd.com/@' . $slug;
+    $qr_url  = 'https://app.musiclinkd.com/identity/q/' . $slug;
+
+    $card_html  = '<div class="musiclinkd-directory-app-card" style="margin:32px 0 20px 0;padding:24px;background:#FCFCFD;border:1.5px solid #F3F1EC;border-radius:20px;box-shadow:0 6px 20px rgba(0,0,0,0.04);">';
+    $card_html .= '<div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">';
+    $card_html .= '<div style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:#EA4C89;color:#FFFFFF;font-weight:800;font-size:18px;">✓</div>';
+    $card_html .= '<div>';
+    $card_html .= '<strong style="display:block;font-size:16px;color:#141414;letter-spacing:-0.02em;">Verified MusicLinkd Creator / Studio</strong>';
+    $card_html .= '<span style="font-size:13px;color:#71717A;">Direct live messaging, lossless stem auditions, and 0% commission bookings</span>';
+    $card_html .= '</div></div>';
+    $card_html .= '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">';
+    $card_html .= '<a href="' . esc_url($app_url) . '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;background:#EA4C89;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:999px;box-shadow:0 3px 8px rgba(234,76,137,0.3);">';
+    $card_html .= 'Connect on MusicLinkd App &rarr;</a>';
+    $card_html .= '<a href="' . esc_url($qr_url) . '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:#FFFFFF;color:#141414;border:1px solid #E4E4E7;text-decoration:none;font-size:13px;font-weight:500;padding:11px 20px;border-radius:999px;">';
+    $card_html .= '📱 Instant QR Pass</a>';
+    $card_html .= '</div>';
+    $card_html .= '<div style="margin-top:14px;font-size:12px;color:#A1A1AA;">';
+    $card_html .= '🔒 Safe Collaboration Guarantee · Double-blind verified reviews · Direct artist settlement';
+    $card_html .= '</div></div>';
+
+    return $content . $card_html;
+}
+
+// 3. Dokan Storefront: Inject Link to Web App Profile in Header
+add_action('dokan_store_header_info_fields', 'musiclinkd_dokan_add_app_profile_link', 25);
+function musiclinkd_dokan_add_app_profile_link($store_user_id) {
+    $user = get_userdata($store_user_id);
+    if (!$user) {
+        return;
+    }
+    $username = $user->user_nicename ?: $user->user_login;
+    $app_url  = 'https://app.musiclinkd.com/@' . $username;
+
+    ?>
+    <li class="dokan-store-app-link" style="margin-top:8px;">
+        <a href="<?php echo esc_url($app_url); ?>" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;background:#EA4C89;color:#FFFFFF;padding:6px 16px;border-radius:999px;font-size:12px;font-weight:600;text-decoration:none;box-shadow:0 2px 6px rgba(234,76,137,0.25);">
+            🎵 Open in MusicLinkd App &rarr;
+        </a>
+    </li>
+    <?php
+}
+

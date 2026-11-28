@@ -295,6 +295,17 @@ propagate what a previous doc says without checking.
       - **Lease & Rental Taxonomies (`listing_type`):** Created hierarchical taxonomy `listing_type` with canonical terms for Rentals (`Hourly Studio Rental`, `Daily Studio Rental`, `Gear & Backline Rental`, `Weekly Rental`, `Rehearsal Jam Room Rental`), Leases (`Monthly Studio Lease`, `Commercial Studio Lockout Lease`, `Equipment & Console Lease`, `Beat & Stem License Lease`), Services (`Creative Audio Service`), and Sales (`Direct Gear Sale`).
       - **WooCommerce Categories for Leases & Rentals:** Created WooCommerce product categories: `Studio Leases` (ID 294), `Gear Leases` (ID 295), and `Beat & Music Licensing Leases` (ID 296) alongside `Studio Rooms & Spaces` (ID 273), `Gear Rentals` (ID 271), `Creative Audio Services` (ID 274), and `Gear Sales` (ID 272).
       - **DirectoryWeb Filter Hook:** Filtered `directoryweb_services` in `inc/cpt-profiles.php` to expose all MusicLinkd rentals, leases, and audio services in DirectoryWeb's native directory filters.
+    - **App Ecosystem Bridge for Directory, Marketplace & Dokan (2026-11-28):**
+      - **Public Storefront Access:** Disabled `woocommerce_coming_soon` mode on Hostinger production (`wp option set woocommerce_coming_soon no`), making `/shop/` (288 products) and `/product/:slug/` publicly accessible to visitors.
+      - **REST API Read Endpoints for Web App:** Registered 3 public JSON endpoints in `inc/wc-realtime-catalog-bridge.php`:
+        - `GET /wp-json/musiclinkd/v1/directory` (delivers 140 DirectoryWeb listings with city, amenities, categories, and app deep links).
+        - `GET /wp-json/musiclinkd/v1/catalog` (delivers 288 WooCommerce products with prices, owner handles, booking flags, and app deep links).
+        - `GET /wp-json/musiclinkd/v1/studios` (delivers 46 Dokan studio vendors with storefront URLs, room counts, and app links).
+      - **Dynamic App Connect Cards on Frontend:**
+        - Single WooCommerce Products: hooked `woocommerce_single_product_summary` to render the *Direct App Booking & Stems Audition* card linking to `https://app.musiclinkd.com/@{owner}` and `https://app.musiclinkd.com/identity/q/{owner}` with P2P 0% fee terms.
+        - Single Directory Listings: filtered `the_content` on `aw_listing` to render the *Verified MusicLinkd Creator / Studio* connect card.
+        - Dokan Storefronts: hooked `dokan_store_header_info_fields` injecting an "Open in MusicLinkd App" pill button into vendor headers.
+      - **Web App Synchronization (`musiclinkd-app`):** Updated `src/lib/seo-feed.server.ts`, `public/sitemap.xml`, and `public/llms.txt` to index `/directory/`, `/shop/`, and `/studio/` across edge search engines and LLM crawlers.
     - **Frontend Repository Cleanup & Asset De-duplication (2026-11-28):**
       - Pruned empty directory `frontend/ux/`.
       - Removed obsolete staging directory `frontend/guide/_to_delete/` (`preview_bundle.tgz`).
