@@ -193,6 +193,16 @@ function musiclinkd_register_profile_meta() {
         'specialisations'  => 'string',
         'followers_count'  => 'integer',
         'visibility'       => 'string',
+        'maps_url'         => 'string',
+        'business_address' => 'string',
+        'operating_hours'  => 'string',
+        'capacity'         => 'integer',
+        'founded_year'     => 'integer',
+        'legal_name'       => 'string',
+        'amenities'        => 'string',
+        'equipment_list'   => 'string',
+        'venue_features'   => 'string',
+        'policies'         => 'string',
     );
 
     foreach ($meta_fields as $field => $type) {
@@ -382,6 +392,44 @@ function musiclinkd_register_scf_profile_fields() {
                 'rows'          => 3,
             ),
             array(
+                'key'           => 'field_profile_maps_url',
+                'label'         => __('Google Maps / Places URL', 'musiclinkd'),
+                'name'          => 'maps_url',
+                'type'          => 'url',
+                'instructions'  => __('Verified Google Business / Maps place link.', 'musiclinkd'),
+            ),
+            array(
+                'key'           => 'field_profile_business_address',
+                'label'         => __('Physical Business / Studio Address', 'musiclinkd'),
+                'name'          => 'business_address',
+                'type'          => 'textarea',
+                'rows'          => 2,
+            ),
+            array(
+                'key'           => 'field_profile_operating_hours',
+                'label'         => __('Operating Hours', 'musiclinkd'),
+                'name'          => 'operating_hours',
+                'type'          => 'text',
+            ),
+            array(
+                'key'           => 'field_profile_capacity',
+                'label'         => __('Studio / Venue Capacity', 'musiclinkd'),
+                'name'          => 'capacity',
+                'type'          => 'number',
+            ),
+            array(
+                'key'           => 'field_profile_founded_year',
+                'label'         => __('Founded Year', 'musiclinkd'),
+                'name'          => 'founded_year',
+                'type'          => 'number',
+            ),
+            array(
+                'key'           => 'field_profile_legal_name',
+                'label'         => __('Legal / Registered Name', 'musiclinkd'),
+                'name'          => 'legal_name',
+                'type'          => 'text',
+            ),
+            array(
                 'key'           => 'field_profile_supabase_id',
                 'label'         => __('Supabase UUID', 'musiclinkd'),
                 'name'          => 'supabase_id',
@@ -540,10 +588,14 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
         // Determine user_flow: business_user vs talent_user
         $roles = is_array($profile['roles'] ?? null) ? $profile['roles'] : array();
         $is_business = false;
-        foreach ($roles as $r) {
-            if (in_array(strtolower($r), $business_roles)) {
-                $is_business = true;
-                break;
+        if (($profile['user_flow'] ?? '') === 'business_user' || !empty($profile['business']) || !empty($profile['maps_url'])) {
+            $is_business = true;
+        } else {
+            foreach ($roles as $r) {
+                if (in_array(strtolower($r), $business_roles)) {
+                    $is_business = true;
+                    break;
+                }
             }
         }
         $user_flow = $is_business ? 'business_user' : 'talent_user';
@@ -570,6 +622,14 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
         $is_verified = !empty($profile['is_verified']);
         $is_available = !empty($profile['is_available']);
 
+        // Business specific parameters (from profile_business table)
+        $maps_url = esc_url_raw($profile['maps_url'] ?? ($profile['business']['maps_url'] ?? ''));
+        $business_address = sanitize_text_field($profile['business_address'] ?? ($profile['business']['business_address'] ?? ''));
+        $operating_hours = sanitize_text_field($profile['operating_hours'] ?? ($profile['business']['operating_hours'] ?? ''));
+        $capacity = intval($profile['capacity'] ?? ($profile['business']['capacity'] ?? 0));
+        $founded_year = intval($profile['founded_year'] ?? ($profile['business']['founded_year'] ?? 0));
+        $legal_name = sanitize_text_field($profile['legal_name'] ?? ($profile['business']['legal_name'] ?? ''));
+
         // Build Gutenberg Block Content for the Post Body
         $gutenberg_content = '<!-- wp:group {"style":{"spacing":{"padding":{"top":"24px","bottom":"24px","left":"24px","right":"24px"}}},"backgroundColor":"surface","layout":{"type":"constrained"}} -->' . "\n";
         $gutenberg_content .= '<div class="wp-block-group has-surface-background-color" style="padding-top:24px;padding-right:24px;padding-bottom:24px;padding-left:24px;">' . "\n";
@@ -583,6 +643,30 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
             $gutenberg_content .= '<p>' . nl2br(esc_html($bio)) . '</p>' . "\n";
             $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
         }
+
+        // Location & Google Maps Card for Studio / Business Profiles
+        if ($business_address || $maps_url) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            if ($business_address) {
+                $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.95rem"}}} -->' . "\n";
+                $gutenberg_content .= '<p style="font-size:0.95rem;margin:0 0 6px 0;">📍 <strong>Studio Address:</strong> ' . esc_html($business_address) . '</p>' . "\n";
+                $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            }
+            if ($maps_url) {
+                $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.95rem"}}} -->' . "\n";
+                $gutenberg_content .= '<p style="font-size:0.95rem;margin:0 0 6px 0;">🗺️ <a href="' . esc_url($maps_url) . '" target="_blank" rel="noopener noreferrer" style="color:#EA4C89;text-decoration:underline;"><strong>View Verified Location on Google Maps &rarr;</strong></a></p>' . "\n";
+                $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            }
+            if ($operating_hours) {
+                $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.9rem"}}} -->' . "\n";
+                $gutenberg_content .= '<p style="font-size:0.9rem;margin:0;opacity:0.85;">⏰ <strong>Hours:</strong> ' . esc_html($operating_hours) . '</p>' . "\n";
+                $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            }
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
         $gutenberg_content .= '</div>' . "\n";
         $gutenberg_content .= '<!-- /wp:group -->';
 
@@ -679,6 +763,38 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
         }
         if (!empty($profile['equipment']) && is_array($profile['equipment'])) {
             update_post_meta($post_id, 'profile_equipment', wp_json_encode($profile['equipment']));
+        }
+
+        // Store Business & Studio details
+        if ($maps_url) {
+            update_post_meta($post_id, 'maps_url', $maps_url);
+        }
+        if ($business_address) {
+            update_post_meta($post_id, 'business_address', $business_address);
+        }
+        if ($operating_hours) {
+            update_post_meta($post_id, 'operating_hours', $operating_hours);
+        }
+        if ($capacity > 0) {
+            update_post_meta($post_id, 'capacity', $capacity);
+        }
+        if ($founded_year > 0) {
+            update_post_meta($post_id, 'founded_year', $founded_year);
+        }
+        if ($legal_name) {
+            update_post_meta($post_id, 'legal_name', $legal_name);
+        }
+        if (!empty($profile['amenities']) && is_array($profile['amenities'])) {
+            update_post_meta($post_id, 'amenities', wp_json_encode($profile['amenities']));
+        }
+        if (!empty($profile['equipment_list']) && is_array($profile['equipment_list'])) {
+            update_post_meta($post_id, 'equipment_list', wp_json_encode($profile['equipment_list']));
+        }
+        if (!empty($profile['venue_features']) && is_array($profile['venue_features'])) {
+            update_post_meta($post_id, 'venue_features', wp_json_encode($profile['venue_features']));
+        }
+        if (!empty($profile['policies']) && is_array($profile['policies'])) {
+            update_post_meta($post_id, 'policies', wp_json_encode($profile['policies']));
         }
 
         // Assign Taxonomies
@@ -969,6 +1085,11 @@ function musiclinkd_ensure_fluentcrm_custom_fields() {
         array('label' => 'City / Location',              'slug' => 'city_location',        'type' => 'text'),
         array('label' => 'User Flow',                    'slug' => 'user_flow',            'type' => 'text'),
 
+        // Business & Studio Details
+        array('label' => 'Google Maps / Place URL',      'slug' => 'maps_url',             'type' => 'text'),
+        array('label' => 'Physical Business Address',    'slug' => 'business_address',     'type' => 'textarea'),
+        array('label' => 'Operating Hours',              'slug' => 'operating_hours',      'type' => 'text'),
+
         // Portfolio & Socials
         array('label' => 'Spotify Artist / Discography', 'slug' => 'spotify_url',          'type' => 'text'),
         array('label' => 'Instagram Profile',            'slug' => 'instagram_url',        'type' => 'text'),
@@ -1114,6 +1235,9 @@ function musiclinkd_enrich_all_fluentcrm_subscribers() {
             'languages'           => is_array($languages) ? implode(', ', $languages) : ($languages ?: 'English, Hindi'),
             'intents'             => is_array($intents) ? implode(', ', $intents) : ($intents ?: 'Bookings, Collaborations'),
             'headline'            => $headline,
+            'maps_url'            => $post_id ? (get_post_meta($post_id, 'maps_url', true) ?: '') : '',
+            'business_address'    => $post_id ? (get_post_meta($post_id, 'business_address', true) ?: '') : '',
+            'operating_hours'     => $post_id ? (get_post_meta($post_id, 'operating_hours', true) ?: '') : '',
             'qr_identity_code'    => '@' . $username,
             'supabase_uuid'       => $supabase_id,
             'hourly_rate'         => $rate_str,

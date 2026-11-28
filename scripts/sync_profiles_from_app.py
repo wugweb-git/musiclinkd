@@ -148,11 +148,14 @@ def run_profile_sync():
         print("⚠️ No profiles found or failed to fetch. Aborting.")
         sys.exit(1)
 
-    print("📥 Querying rich profile relations (portfolio, services, bookables, equipment)...")
+    print("📥 Querying rich profile relations (portfolio, services, bookables, equipment, business profiles)...")
     portfolio_items = fetch_supabase_table("portfolio_items", "id,user_id,title,kind,description,role,media_url,release_year,published")
     services = fetch_supabase_table("profile_services", "id,profile_id,name,description,price_paise,price_unit,turnaround,work_modes,deliverables")
     bookables = fetch_supabase_table("bookables", "id,owner_profile_id,name,hourly_rate_paise,amenities,operating_hours,cancellation_policy")
     equipment = fetch_supabase_table("bookable_equipment", "id,bookable_id,name,category,quantity,included")
+    businesses = fetch_supabase_table("profile_business", "*")
+
+    biz_by_prof = {b["profile_id"]: b for b in businesses if b.get("profile_id")}
 
     # Group by profile
     port_by_user = {}
@@ -191,7 +194,22 @@ def run_profile_sync():
             user_eq.extend(eq_by_book.get(b["id"], []))
         p["equipment"] = user_eq
 
-    print(f"✓ Enriched {len(profiles)} profiles with portfolio ({len(portfolio_items)} works), services ({len(services)} services) & equipment ({len(equipment)} items).")
+        biz = biz_by_prof.get(pid)
+        if biz:
+            p["business"] = biz
+            p["maps_url"] = biz.get("maps_url")
+            p["business_address"] = biz.get("business_address")
+            p["operating_hours"] = biz.get("operating_hours")
+            p["capacity"] = biz.get("capacity")
+            p["founded_year"] = biz.get("founded_year")
+            p["legal_name"] = biz.get("legal_name")
+            p["amenities"] = biz.get("amenities", [])
+            p["equipment_list"] = biz.get("equipment_list", [])
+            p["venue_features"] = biz.get("venue_features", [])
+            p["policies"] = biz.get("policies", [])
+            p["user_flow"] = "business_user"
+
+    print(f"✓ Enriched {len(profiles)} profiles with portfolio ({len(portfolio_items)} works), services ({len(services)} services), equipment ({len(equipment)} items) & business details ({len(biz_by_prof)} studios/venues).")
 
     batch_size = 25
     totals = {
