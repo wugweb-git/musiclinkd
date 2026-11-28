@@ -264,6 +264,15 @@ propagate what a previous doc says without checking.
       - **Channel 2 — Transactional HTML Email (FluentSMTP/wp_mail):** Dispatches responsive branded emails formatted with `#EA4C89` token hierarchy, clean typography, session/facility metadata boxes, CTA buttons (`https://app.musiclinkd.com/bookings` or `/marketplace`), and the canonical plain-text signature from `templates/email/signature.html`.
       - **Channel 3 — CRM Customer Timeline Note (FluentCRM):** Directly resolves contact via `supabase_uuid` in `wp_fc_subscriber_meta` and logs a structured timeline note into `wp_fc_subscriber_notes` on the contact card in WordPress Admin.
       - **Verified Flows:** Tested with live REST payloads for both `profile_services` updates and `booking_requests` (verified pending order creation, studio owner alerts, client confirmations, and CRM timeline logging).
+    - **Dokan Multi-Vendor Account Provisioning (45 Studio Businesses):**
+      - Built and executed `scripts/provision_dokan_vendors.php` on Hostinger.
+      - Provisioned 45 dedicated WordPress vendor accounts (role: `seller`) for all studio businesses, with store names, slugs, verified addresses, and Google Maps locations mapped to Dokan.
+      - Configured 0% platform commission (`dokan_admin_percentage: 0`, `dokan_admin_percentage_type: fixed`, `dokan_admin_additional_fee: 0`) and enabled vendor publishing.
+      - Reassigned product authorship across WooCommerce so all 22 bookable studio rooms and 84 studio creative services are owned directly by their respective studio vendor user ID.
+      - Generated live front-end vendor store portals at `https://musiclinkd.com/studio/{username}/` (HTTP 200 OK) and updated `_dokan_vendor_id` and `dokan_store_url` across profile CPTs and FluentCRM contact meta.
+    - **Scheduled GitHub Actions Catalog Sync:**
+      - Added `scripts/sync_catalog_to_woocommerce.py` into `.github/workflows/content-sync-worker.yml`.
+      - Automatically reconciles all creative services, studio facilities, and gear listings into WooCommerce and Dokan every 6 hours alongside CMS page and profile sync.
 
 
 
