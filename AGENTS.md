@@ -295,6 +295,13 @@ propagate what a previous doc says without checking.
       - **Lease & Rental Taxonomies (`listing_type`):** Created hierarchical taxonomy `listing_type` with canonical terms for Rentals (`Hourly Studio Rental`, `Daily Studio Rental`, `Gear & Backline Rental`, `Weekly Rental`, `Rehearsal Jam Room Rental`), Leases (`Monthly Studio Lease`, `Commercial Studio Lockout Lease`, `Equipment & Console Lease`, `Beat & Stem License Lease`), Services (`Creative Audio Service`), and Sales (`Direct Gear Sale`).
       - **WooCommerce Categories for Leases & Rentals:** Created WooCommerce product categories: `Studio Leases` (ID 294), `Gear Leases` (ID 295), and `Beat & Music Licensing Leases` (ID 296) alongside `Studio Rooms & Spaces` (ID 273), `Gear Rentals` (ID 271), `Creative Audio Services` (ID 274), and `Gear Sales` (ID 272).
       - **DirectoryWeb Filter Hook:** Filtered `directoryweb_services` in `inc/cpt-profiles.php` to expose all MusicLinkd rentals, leases, and audio services in DirectoryWeb's native directory filters.
+    - **Frontend Repository Cleanup & Asset De-duplication (2026-11-28):**
+      - Pruned empty directory `frontend/ux/`.
+      - Removed obsolete staging directory `frontend/guide/_to_delete/` (`preview_bundle.tgz`).
+      - Purged unreferenced browser scrape scrap `frontend/guide/_Music Genres and Categories on Apple Music_files/` (5.8 MB).
+      - Removed 20.5 MB non-code presentation binary `frontend/guide/MusicLinkd.pptx`.
+      - Purged 422 duplicate asset copies (`*copy*`) in `frontend/website/assets/img/inspiration/`, reclaiming **274 MB** of disk space without affecting referenced originals.
+      - Cleaned `.DS_Store` macOS metadata files across `frontend/`.
     - **WooCommerce Catalog Enrichment, Dokan Vendors & Rank Math SEO (2026-11-28):**
       - **Image & Accessible ALT Text Enrichment:** Built and executed `scripts/enrich_woocommerce_and_seo.php`. Attached high-resolution photography thumbnails (`_thumbnail_id`) to all 288 WooCommerce products and set accessible, keyword-rich ALT descriptions (`_wp_attachment_image_alt`) e.g. `"{Title} — {Listing Type} on MusicLinkd India"`.
       - **Dokan Vendor Storefront Alignment:** Reconciled vendor authorship across all products and configured store profiles (`dokan_profile_settings`) for all 46 studio vendors with banner images, store icons, address details, and peer-to-peer 0% commission notices.
