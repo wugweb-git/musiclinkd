@@ -430,6 +430,34 @@ function musiclinkd_register_scf_profile_fields() {
                 'type'          => 'text',
             ),
             array(
+                'key'           => 'field_profile_portfolio_summary',
+                'label'         => __('Portfolio Works & Discography', 'musiclinkd'),
+                'name'          => 'portfolio_summary',
+                'type'          => 'textarea',
+                'rows'          => 2,
+            ),
+            array(
+                'key'           => 'field_profile_services_summary',
+                'label'         => __('Creative Services & Rates', 'musiclinkd'),
+                'name'          => 'services_summary',
+                'type'          => 'textarea',
+                'rows'          => 2,
+            ),
+            array(
+                'key'           => 'field_profile_collaborations_summary',
+                'label'         => __('Active Collaborations & Bands', 'musiclinkd'),
+                'name'          => 'collaborations_summary',
+                'type'          => 'textarea',
+                'rows'          => 2,
+            ),
+            array(
+                'key'           => 'field_profile_reviews_summary',
+                'label'         => __('Verified Peer Reviews & Ratings', 'musiclinkd'),
+                'name'          => 'reviews_summary',
+                'type'          => 'textarea',
+                'rows'          => 2,
+            ),
+            array(
                 'key'           => 'field_profile_supabase_id',
                 'label'         => __('Supabase UUID', 'musiclinkd'),
                 'name'          => 'supabase_id',
@@ -667,6 +695,97 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
             $gutenberg_content .= '<!-- /wp:group -->' . "\n";
         }
 
+        // Creative Services & Pricing Block
+        $services = is_array($profile['services'] ?? null) ? $profile['services'] : array();
+        if (!empty($services)) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            $gutenberg_content .= '<!-- wp:heading {"level":3,"style":{"typography":{"fontSize":"1.15rem"}}} -->' . "\n";
+            $gutenberg_content .= '<h3 style="font-size:1.15rem;margin:0 0 10px 0;">⚡ Creative Services & Rates</h3>' . "\n";
+            $gutenberg_content .= '<!-- /wp:heading -->' . "\n";
+            $gutenberg_content .= '<!-- wp:list -->' . "\n";
+            $gutenberg_content .= '<ul style="margin:0;padding-left:18px;">' . "\n";
+            foreach (array_slice($services, 0, 5) as $srv) {
+                $s_name = esc_html($srv['name'] ?? 'Service');
+                $s_rate = !empty($srv['price_paise']) ? ('₹' . number_format($srv['price_paise'] / 100)) : 'Custom Quote';
+                $s_unit = !empty($srv['price_unit']) ? (' / ' . esc_html($srv['price_unit'])) : '';
+                $s_turn = !empty($srv['turnaround']) ? (' · Turnaround: ' . esc_html($srv['turnaround'])) : '';
+                $gutenberg_content .= '<li><strong>' . $s_name . '</strong> — ' . $s_rate . $s_unit . $s_turn . '</li>' . "\n";
+            }
+            $gutenberg_content .= '</ul>' . "\n";
+            $gutenberg_content .= '<!-- /wp:list -->' . "\n";
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
+        // Portfolio Works & Tracks Block
+        $portfolio = is_array($profile['portfolio'] ?? null) ? $profile['portfolio'] : array();
+        if (!empty($portfolio)) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            $gutenberg_content .= '<!-- wp:heading {"level":3,"style":{"typography":{"fontSize":"1.15rem"}}} -->' . "\n";
+            $gutenberg_content .= '<h3 style="font-size:1.15rem;margin:0 0 10px 0;">🎵 Portfolio Works & Discography</h3>' . "\n";
+            $gutenberg_content .= '<!-- /wp:heading -->' . "\n";
+            $gutenberg_content .= '<!-- wp:list -->' . "\n";
+            $gutenberg_content .= '<ul style="margin:0;padding-left:18px;">' . "\n";
+            foreach (array_slice($portfolio, 0, 5) as $item) {
+                $p_title = esc_html($item['title'] ?? 'Untitled');
+                $p_kind = ucfirst(esc_html($item['kind'] ?? 'Audio'));
+                $p_year = !empty($item['release_year']) ? (' (' . $item['release_year'] . ')') : '';
+                $p_role = !empty($item['role']) ? (' · Role: ' . esc_html($item['role'])) : '';
+                $gutenberg_content .= '<li><strong>' . $p_title . '</strong>' . $p_year . ' [' . $p_kind . ']' . $p_role . '</li>' . "\n";
+            }
+            $gutenberg_content .= '</ul>' . "\n";
+            $gutenberg_content .= '<!-- /wp:list -->' . "\n";
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
+        // Active Collaborations & Bands Block
+        $collabs = is_array($profile['collabs'] ?? null) ? $profile['collabs'] : array();
+        $bands = is_array($profile['bands'] ?? null) ? $profile['bands'] : array();
+        $all_collabs = array_merge($collabs, $bands);
+        if (!empty($all_collabs)) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            $gutenberg_content .= '<!-- wp:heading {"level":3,"style":{"typography":{"fontSize":"1.15rem"}}} -->' . "\n";
+            $gutenberg_content .= '<h3 style="font-size:1.15rem;margin:0 0 10px 0;">🤝 Active Collaborations & Bands</h3>' . "\n";
+            $gutenberg_content .= '<!-- /wp:heading -->' . "\n";
+            $gutenberg_content .= '<!-- wp:list -->' . "\n";
+            $gutenberg_content .= '<ul style="margin:0;padding-left:18px;">' . "\n";
+            foreach (array_slice($all_collabs, 0, 4) as $c) {
+                $c_name = esc_html($c['name'] ?? 'Project');
+                $c_role = !empty($c['member_role']) ? (' · ' . ucwords(esc_html($c['member_role']))) : '';
+                $c_inst = !empty($c['member_instrument']) ? (' (' . esc_html($c['member_instrument']) . ')') : '';
+                $gutenberg_content .= '<li><strong>' . $c_name . '</strong>' . $c_role . $c_inst . '</li>' . "\n";
+            }
+            $gutenberg_content .= '</ul>' . "\n";
+            $gutenberg_content .= '<!-- /wp:list -->' . "\n";
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
+        // Verified Peer Reviews Block
+        $reviews = is_array($profile['reviews'] ?? null) ? $profile['reviews'] : array();
+        if (!empty($reviews)) {
+            $gutenberg_content .= '<!-- wp:group {"style":{"spacing":{"padding":{"top":"14px","bottom":"14px","left":"18px","right":"18px"},"margin":{"top":"16px","bottom":"16px"}}},"backgroundColor":"background"} -->' . "\n";
+            $gutenberg_content .= '<div class="wp-block-group has-background-background-color" style="margin-top:16px;margin-bottom:16px;padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);">' . "\n";
+            $gutenberg_content .= '<!-- wp:heading {"level":3,"style":{"typography":{"fontSize":"1.15rem"}}} -->' . "\n";
+            $gutenberg_content .= '<h3 style="font-size:1.15rem;margin:0 0 10px 0;">⭐ Verified Peer Reviews</h3>' . "\n";
+            $gutenberg_content .= '<!-- /wp:heading -->' . "\n";
+            foreach (array_slice($reviews, 0, 3) as $rev) {
+                $r_author = esc_html($rev['author_name'] ?? 'Peer');
+                $r_score = number_format(floatval($rev['rating'] ?? 5.0), 1);
+                $r_context = !empty($rev['context']) ? (' · ' . esc_html($rev['context'])) : '';
+                $r_body = esc_html($rev['body'] ?? '');
+                $gutenberg_content .= '<!-- wp:paragraph {"style":{"typography":{"fontSize":"0.9rem"}}} -->' . "\n";
+                $gutenberg_content .= '<p style="font-size:0.9rem;margin:0 0 8px 0;"><strong>' . $r_score . ' ★ ' . $r_author . '</strong>' . $r_context . '<br><em style="opacity:0.85;">&ldquo;' . $r_body . '&rdquo;</em></p>' . "\n";
+                $gutenberg_content .= '<!-- /wp:paragraph -->' . "\n";
+            }
+            $gutenberg_content .= '</div>' . "\n";
+            $gutenberg_content .= '<!-- /wp:group -->' . "\n";
+        }
+
         $gutenberg_content .= '</div>' . "\n";
         $gutenberg_content .= '<!-- /wp:group -->';
 
@@ -764,6 +883,60 @@ function musiclinkd_handle_ingest_profiles(WP_REST_Request $request) {
         if (!empty($profile['equipment']) && is_array($profile['equipment'])) {
             update_post_meta($post_id, 'profile_equipment', wp_json_encode($profile['equipment']));
         }
+        if (!empty($profile['collabs']) && is_array($profile['collabs'])) {
+            update_post_meta($post_id, 'profile_collabs', wp_json_encode($profile['collabs']));
+        }
+        if (!empty($profile['bands']) && is_array($profile['bands'])) {
+            update_post_meta($post_id, 'profile_bands', wp_json_encode($profile['bands']));
+        }
+        if (!empty($profile['reviews']) && is_array($profile['reviews'])) {
+            update_post_meta($post_id, 'profile_reviews', wp_json_encode($profile['reviews']));
+        }
+
+        // Compute and store structured summary strings for SCF & FluentCRM
+        $port_titles = array();
+        if (!empty($portfolio)) {
+            foreach (array_slice($portfolio, 0, 4) as $it) {
+                $y = !empty($it['release_year']) ? ' (' . $it['release_year'] . ')' : '';
+                $port_titles[] = ($it['title'] ?? 'Untitled') . $y;
+            }
+        }
+        $port_summary = !empty($port_titles) ? (count($portfolio) . ' Works: ' . implode(', ', $port_titles)) : '';
+
+        $serv_titles = array();
+        if (!empty($services)) {
+            foreach (array_slice($services, 0, 3) as $s) {
+                $p = !empty($s['price_paise']) ? ' (₹' . number_format($s['price_paise'] / 100) . ')' : '';
+                $serv_titles[] = ($s['name'] ?? 'Service') . $p;
+            }
+        }
+        $serv_summary = !empty($serv_titles) ? implode(', ', $serv_titles) : '';
+
+        $collab_titles = array();
+        if (!empty($all_collabs)) {
+            foreach (array_slice($all_collabs, 0, 3) as $c) {
+                $r = !empty($c['member_role']) ? ' (' . $c['member_role'] . ')' : '';
+                $collab_titles[] = ($c['name'] ?? 'Project') . $r;
+            }
+        }
+        $collab_summary = !empty($collab_titles) ? implode(', ', $collab_titles) : '';
+
+        $rev_summary = '';
+        if (!empty($reviews)) {
+            $avg_r = number_format(floatval($profile['rating'] ?? 5.0), 1);
+            $sample_quote = !empty($reviews[0]['body']) ? (' — "' . wp_trim_words($reviews[0]['body'], 12) . '"') : '';
+            $rev_summary = $avg_r . ' ★ (' . count($reviews) . ' reviews)' . $sample_quote;
+        }
+
+        update_post_meta($post_id, 'portfolio_summary', $port_summary);
+        update_post_meta($post_id, 'services_summary', $serv_summary);
+        update_post_meta($post_id, 'collaborations_summary', $collab_summary);
+        update_post_meta($post_id, 'reviews_summary', $rev_summary);
+
+        $profile['portfolio_summary']      = $port_summary;
+        $profile['services_summary']       = $serv_summary;
+        $profile['collaborations_summary'] = $collab_summary;
+        $profile['reviews_summary']        = $rev_summary;
 
         // Store Business & Studio details
         if ($maps_url) {
@@ -1074,10 +1247,12 @@ function musiclinkd_ensure_fluentcrm_custom_fields() {
         array('label' => 'Community Rating',             'slug' => 'rating_reviews',       'type' => 'text'),
 
         // Portfolio, Services & Equipment
-        array('label' => 'Portfolio & Published Works',  'slug' => 'portfolio_summary',    'type' => 'textarea'),
-        array('label' => 'Offered Services & Packages',  'slug' => 'services_summary',     'type' => 'textarea'),
-        array('label' => 'Studio Equipment & Amenities', 'slug' => 'equipment_summary',    'type' => 'textarea'),
-        array('label' => 'Work Modes & Delivery',        'slug' => 'work_modes',           'type' => 'text'),
+        array('label' => 'Portfolio & Published Works',  'slug' => 'portfolio_summary',        'type' => 'textarea'),
+        array('label' => 'Offered Services & Packages',  'slug' => 'services_summary',         'type' => 'textarea'),
+        array('label' => 'Studio Equipment & Amenities', 'slug' => 'equipment_summary',        'type' => 'textarea'),
+        array('label' => 'Active Collaborations & Bands', 'slug' => 'collaborations_summary', 'type' => 'textarea'),
+        array('label' => 'Verified Reviews & Feedback',  'slug' => 'reviews_summary',         'type' => 'textarea'),
+        array('label' => 'Work Modes & Delivery',        'slug' => 'work_modes',               'type' => 'text'),
 
         // Disciplines & Location
         array('label' => 'Primary Disciplines / Roles',  'slug' => 'person_types',         'type' => 'text'),
@@ -1219,18 +1394,45 @@ function musiclinkd_enrich_all_fluentcrm_subscribers() {
             $equipment_summary = ($flow_str === 'Business') ? 'Live Tracking Room, Vocal Booth, Mixing Console' : 'Standard Vocal & Guitar Setup';
         }
 
+        // Read Collaborations & Reviews from post meta
+        $collab_summary = $post_id ? (get_post_meta($post_id, 'collaborations_summary', true) ?: '') : '';
+        if (empty($collab_summary) && $post_id) {
+            $collabs_raw = get_post_meta($post_id, 'profile_collabs', true);
+            $collabs_list = $collabs_raw ? json_decode($collabs_raw, true) : array();
+            if (!empty($collabs_list) && is_array($collabs_list)) {
+                $c_titles = array_map(function($c) {
+                    $r = !empty($c['member_role']) ? ' (' . $c['member_role'] . ')' : '';
+                    return ($c['name'] ?? 'Project') . $r;
+                }, array_slice($collabs_list, 0, 3));
+                $collab_summary = implode(', ', $c_titles);
+            }
+        }
+
+        $rev_summary = $post_id ? (get_post_meta($post_id, 'reviews_summary', true) ?: '') : '';
+        if (empty($rev_summary) && $post_id) {
+            $revs_raw = get_post_meta($post_id, 'profile_reviews', true);
+            $revs_list = $revs_raw ? json_decode($revs_raw, true) : array();
+            if (!empty($revs_list) && is_array($revs_list)) {
+                $avg_r = number_format(floatval($rating ?: 5.0), 1);
+                $sample_q = !empty($revs_list[0]['body']) ? (' — "' . wp_trim_words($revs_list[0]['body'], 12) . '"') : '';
+                $rev_summary = $avg_r . ' ★ (' . count($revs_list) . ' reviews)' . $sample_q;
+            }
+        }
+
         $fields_data = array(
-            'profile_url'         => $app_profile,
-            'qr'                  => $qr_pass,
-            'app_profile_url'     => $app_profile,
-            'qr_pass_url'         => $qr_pass,
-            'user_flow'           => $flow_str,
-            'person_types'        => $roles_str,
-            'genres'              => $genres_str,
-            'city_location'       => $city_str,
-            'portfolio_summary'   => $portfolio_summary,
-            'services_summary'    => $services_summary,
-            'equipment_summary'   => $equipment_summary,
+            'profile_url'            => $app_profile,
+            'qr'                     => $qr_pass,
+            'app_profile_url'        => $app_profile,
+            'qr_pass_url'            => $qr_pass,
+            'user_flow'              => $flow_str,
+            'person_types'           => $roles_str,
+            'genres'                 => $genres_str,
+            'city_location'          => $city_str,
+            'portfolio_summary'      => $portfolio_summary,
+            'services_summary'       => $services_summary,
+            'equipment_summary'      => $equipment_summary,
+            'collaborations_summary' => $collab_summary,
+            'reviews_summary'        => $rev_summary,
             'work_modes'          => is_array($work_modes) ? implode(', ', $work_modes) : ($work_modes ?: 'In-person & Remote'),
             'languages'           => is_array($languages) ? implode(', ', $languages) : ($languages ?: 'English, Hindi'),
             'intents'             => is_array($intents) ? implode(', ', $intents) : ($intents ?: 'Bookings, Collaborations'),

@@ -148,12 +148,20 @@ def run_profile_sync():
         print("⚠️ No profiles found or failed to fetch. Aborting.")
         sys.exit(1)
 
-    print("📥 Querying rich profile relations (portfolio, services, bookables, equipment, business profiles)...")
-    portfolio_items = fetch_supabase_table("portfolio_items", "id,user_id,title,kind,description,role,media_url,release_year,published")
-    services = fetch_supabase_table("profile_services", "id,profile_id,name,description,price_paise,price_unit,turnaround,work_modes,deliverables")
+    print("📥 Querying rich profile relations (portfolio, services, bookables, equipment, business profiles, collabs, bands, reviews)...")
+    portfolio_items = fetch_supabase_table("portfolio_items", "id,user_id,title,kind,description,role,collaborators,cover_url,media_url,release_year,duration,featured,published")
+    services = fetch_supabase_table("profile_services", "id,profile_id,name,description,price_paise,price_unit,turnaround,work_modes,deliverables,pricing_model,min_hours")
     bookables = fetch_supabase_table("bookables", "id,owner_profile_id,name,hourly_rate_paise,amenities,operating_hours,cancellation_policy")
     equipment = fetch_supabase_table("bookable_equipment", "id,bookable_id,name,category,quantity,included")
     businesses = fetch_supabase_table("profile_business", "*")
+
+    collabs = fetch_supabase_table("collabs", "id,slug,name,genres,city,type,cover_url,avatar_url")
+    collab_members = fetch_supabase_table("collab_members", "collab_id,profile_id,role,instrument,since_year")
+
+    bands = fetch_supabase_table("bands", "id,slug,name,genres,city,avatar_url")
+    band_members = fetch_supabase_table("band_members", "band_id,profile_id,role,instrument,since_year")
+
+    reviews = fetch_supabase_table("reviews", "id,target_profile_id,author_name,context,rating,body,created_at")
 
     biz_by_prof = {b["profile_id"]: b for b in businesses if b.get("profile_id")}
 
@@ -182,11 +190,48 @@ def run_profile_sync():
         if bid:
             eq_by_book.setdefault(bid, []).append(e)
 
+    # Group collabs by profile
+    collab_dict = {c["id"]: c for c in collabs if c.get("id")}
+    collabs_by_prof = {}
+    for m in collab_members:
+        pid = m.get("profile_id")
+        cid = m.get("collab_id")
+        if pid and cid in collab_dict:
+            c_info = dict(collab_dict[cid])
+            c_info["member_role"] = m.get("role")
+            c_info["member_instrument"] = m.get("instrument")
+            c_info["since_year"] = m.get("since_year")
+            collabs_by_prof.setdefault(pid, []).append(c_info)
+
+    # Group bands by profile
+    band_dict = {b["id"]: b for b in bands if b.get("id")}
+    bands_by_prof = {}
+    for m in band_members:
+        pid = m.get("profile_id")
+        bid = m.get("band_id")
+        if pid and bid in band_dict:
+            b_info = dict(band_dict[bid])
+            b_info["member_role"] = m.get("role")
+            b_info["member_instrument"] = m.get("instrument")
+            b_info["since_year"] = m.get("since_year")
+            bands_by_prof.setdefault(pid, []).append(b_info)
+
+    # Group reviews by target profile
+    reviews_by_prof = {}
+    for r in reviews:
+        tid = r.get("target_profile_id")
+        if tid:
+            reviews_by_prof.setdefault(tid, []).append(r)
+
     # Attach to each profile
     for p in profiles:
         pid = p["id"]
         p["portfolio"] = port_by_user.get(pid, [])
         p["services"] = serv_by_prof.get(pid, [])
+        p["collabs"] = collabs_by_prof.get(pid, [])
+        p["bands"] = bands_by_prof.get(pid, [])
+        p["reviews"] = reviews_by_prof.get(pid, [])
+
         user_bookables = book_by_owner.get(pid, [])
         p["bookables"] = user_bookables
         user_eq = []
@@ -209,7 +254,7 @@ def run_profile_sync():
             p["policies"] = biz.get("policies", [])
             p["user_flow"] = "business_user"
 
-    print(f"✓ Enriched {len(profiles)} profiles with portfolio ({len(portfolio_items)} works), services ({len(services)} services), equipment ({len(equipment)} items) & business details ({len(biz_by_prof)} studios/venues).")
+    print(f"✓ Enriched {len(profiles)} profiles with portfolio ({len(portfolio_items)} works), services ({len(services)} services), collabs ({len(collabs)} collabs / {len(bands)} bands), reviews ({len(reviews)} reviews) & business details ({len(biz_by_prof)} studios/venues).")
 
     batch_size = 25
     totals = {

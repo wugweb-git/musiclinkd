@@ -273,6 +273,18 @@ propagate what a previous doc says without checking.
     - **Scheduled GitHub Actions Catalog Sync:**
       - Added `scripts/sync_catalog_to_woocommerce.py` into `.github/workflows/content-sync-worker.yml`.
       - Automatically reconciles all creative services, studio facilities, and gear listings into WooCommerce and Dokan every 6 hours alongside CMS page and profile sync.
+    - **Comprehensive Schema Mapping & Sync (Services, Portfolio, Collabs, Bands & Reviews):**
+      - Expanded `scripts/sync_profiles_from_app.py` to query, group, and attach relational data from Supabase:
+        - `profile_services` (244 services with deliverables, turnaround, rates, and pricing models).
+        - `portfolio_items` (249 works with tracks, covers, roles, release years, and kinds).
+        - `collabs` & `collab_members` (4 collabs, 13 members with roles, instruments, and project slugs).
+        - `bands` & `band_members` (4 bands, 13 members).
+        - `reviews` (42 double-blind peer reviews with ratings, author names, project context, and quotes).
+      - Updated `inc/cpt-profiles.php`:
+        - Registered 4 new SCF fields in `group_profile_details`: `portfolio_summary`, `services_summary`, `collaborations_summary`, `reviews_summary`.
+        - Structured JSON postmeta persisted: `profile_portfolio`, `profile_services`, `profile_collabs`, `profile_bands`, `profile_reviews`.
+        - Native Gutenberg block generation for all 4 relations: renders responsive cards in `/wp-admin/post.php` for Creative Services, Portfolio Works & Tracks, Active Collaborations & Bands, and Verified Peer Reviews.
+        - Synchronized FluentCRM native custom contact fields: registered `collaborations_summary` and `reviews_summary`, populating them across all 140 creator contacts in `wp_fc_subscriber_meta`.
 
 
 
