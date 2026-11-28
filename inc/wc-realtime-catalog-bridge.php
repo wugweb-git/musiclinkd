@@ -212,6 +212,22 @@ function musiclinkd_upsert_wc_service_product(array $service) {
         wc_update_product_lookup_tables($product_id);
     }
 
+    // Trigger Service Update Notification
+    if (!empty($creator_id)) {
+        musiclinkd_dispatch_notification(array(
+            'recipient_profile_id' => $creator_id,
+            'kind'                 => 'enquiry_received',
+            'title'                => ($is_new ? 'New Service Live: ' : 'Service Updated: ') . $name,
+            'body'                 => 'Price: ₹' . number_format($price) . ' (' . $price_unit . ') · Synced to MusicLinkd Directory & Catalog.',
+            'href'                 => '/marketplace',
+            'email_subject'        => '✓ Your Service "' . $name . '" is live on MusicLinkd',
+            'email_heading'        => $is_new ? 'New Creative Service Published' : 'Service Successfully Updated',
+            'details_html'         => '<p style="margin:0 0 10px 0;"><strong>Service:</strong> ' . esc_html($name) . '</p><p style="margin:0 0 10px 0;"><strong>Rate:</strong> ₹' . number_format($price) . ' / ' . esc_html($price_unit) . '</p><p style="margin:0;"><strong>Status:</strong> Live across Directory, App Search &amp; Creator Profiles.</p>',
+            'cta_text'             => 'View in Marketplace',
+            'cta_url'              => 'https://app.musiclinkd.com/marketplace',
+        ));
+    }
+
     return $is_new ? 'created' : 'updated';
 }
 
@@ -288,6 +304,22 @@ function musiclinkd_upsert_wc_bookable_product(array $bookable) {
         wc_update_product_lookup_tables($product_id);
     }
 
+    // Trigger Bookable Room / Studio Update Notification
+    if (!empty($owner_id)) {
+        musiclinkd_dispatch_notification(array(
+            'recipient_profile_id' => $owner_id,
+            'kind'                 => 'enquiry_received',
+            'title'                => ($is_new ? 'New Studio Facility Live: ' : 'Studio Facility Updated: ') . $name,
+            'body'                 => 'Rate: ₹' . number_format($hourly_rate) . '/hr · Hours: ' . $hours . ' · WPS Bookings calendar active.',
+            'href'                 => '/marketplace',
+            'email_subject'        => '✓ Studio Room "' . $name . '" is live on MusicLinkd',
+            'email_heading'        => $is_new ? 'New Studio Facility Listed' : 'Studio Facility Updated',
+            'details_html'         => '<p style="margin:0 0 10px 0;"><strong>Facility:</strong> ' . esc_html($name) . '</p><p style="margin:0 0 10px 0;"><strong>Hourly Rate:</strong> ₹' . number_format($hourly_rate) . '/hr</p><p style="margin:0 0 10px 0;"><strong>Operating Hours:</strong> ' . esc_html($hours) . '</p><p style="margin:0;"><strong>Booking Mode:</strong> Hourly slots enabled (Requires Owner Confirmation).</p>',
+            'cta_text'             => 'View Room in App',
+            'cta_url'              => 'https://app.musiclinkd.com/marketplace',
+        ));
+    }
+
     return $is_new ? 'created' : 'updated';
 }
 
@@ -346,6 +378,22 @@ function musiclinkd_upsert_wc_gear_product(array $item) {
 
     if (function_exists('wc_update_product_lookup_tables')) {
         wc_update_product_lookup_tables($product_id);
+    }
+
+    // Trigger Gear Marketplace Update Notification
+    if (!empty($seller_id)) {
+        musiclinkd_dispatch_notification(array(
+            'recipient_profile_id' => $seller_id,
+            'kind'                 => 'enquiry_received',
+            'title'                => ($is_new ? 'New Gear Listed: ' : 'Gear Listing Updated: ') . $title,
+            'body'                 => 'Price: ₹' . number_format($price) . ' (' . ucfirst($kind) . ') · Synced to MusicLinkd Marketplace.',
+            'href'                 => '/marketplace',
+            'email_subject'        => '✓ Gear "' . $title . '" is live on MusicLinkd',
+            'email_heading'        => $is_new ? 'New Gear Listing Published' : 'Gear Listing Updated',
+            'details_html'         => '<p style="margin:0 0 10px 0;"><strong>Gear:</strong> ' . esc_html($title) . '</p><p style="margin:0 0 10px 0;"><strong>Type:</strong> ' . esc_html(ucfirst($kind)) . '</p><p style="margin:0 0 10px 0;"><strong>Price:</strong> ₹' . number_format($price) . '</p><p style="margin:0;"><strong>Settlement:</strong> Direct peer-to-peer agreement (0% platform fee).</p>',
+            'cta_text'             => 'View Gear in App',
+            'cta_url'              => 'https://app.musiclinkd.com/marketplace',
+        ));
     }
 
     return $is_new ? 'created' : 'updated';
@@ -412,9 +460,293 @@ function musiclinkd_sync_supabase_booking_to_wc_order(array $record, $event = 'U
             $order->set_payment_method_title('Direct Peer-to-Peer Settlement (0% Platform Fee)');
             $order->save();
 
+            // Dispatch Live Booking Notification
+            musiclinkd_dispatch_booking_notifications($record, $wc_status);
+
             return array('order_id' => $order_id, 'status' => $wc_status, 'action' => 'created');
         }
     }
 
+    // Trigger update notification on status changes
+    if ($existing_order_id) {
+        musiclinkd_dispatch_booking_notifications($record, $wc_status);
+    }
+
     return null;
+}
+
+/**
+ * Dispatch Live Booking Request Notifications across In-App, Email & CRM.
+ */
+function musiclinkd_dispatch_booking_notifications(array $record, $wc_status) {
+    global $wpdb;
+
+    $client_id   = sanitize_text_field($record['client_id'] ?? '');
+    $bookable_id = sanitize_text_field($record['bookable_id'] ?? '');
+    $status      = strtolower(sanitize_text_field($record['status'] ?? 'pending'));
+
+    $bookable_post_id = $wpdb->get_var($wpdb->prepare(
+        "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_supabase_bookable_id' AND meta_value = %s LIMIT 1",
+        $bookable_id
+    ));
+    $owner_id      = $bookable_post_id ? get_post_meta($bookable_post_id, '_owner_profile_id', true) : '';
+    $bookable_name = $bookable_post_id ? get_the_title($bookable_post_id) : 'Studio Facility';
+
+    if ($wc_status === 'pending' || $status === 'pending') {
+        // 1. Notify Studio / Bookable Owner of New Incoming Request
+        if ($owner_id) {
+            musiclinkd_dispatch_notification(array(
+                'recipient_profile_id' => $owner_id,
+                'actor_profile_id'     => $client_id,
+                'kind'                 => 'booking_requested',
+                'title'                => '⚡ New Booking Request: ' . $bookable_name,
+                'body'                 => 'A client requested a session at ' . $bookable_name . '. Status: Pending Confirmation.',
+                'href'                 => '/bookings',
+                'email_subject'        => '⚡ Action Required: New Booking Request for ' . $bookable_name,
+                'email_heading'        => 'New Booking Request Received',
+                'details_html'         => '<p style="margin:0 0 8px 0;"><strong>Studio Room:</strong> ' . esc_html($bookable_name) . '</p><p style="margin:0 0 8px 0;"><strong>Status:</strong> Pending Confirmation (Requires Owner Acceptance)</p><p style="margin:0;"><strong>Settlement:</strong> Direct peer-to-peer upon session confirmation (0% platform fee).</p>',
+                'cta_text'             => 'Accept or Decline in App',
+                'cta_url'              => 'https://app.musiclinkd.com/bookings',
+            ));
+        }
+
+        // 2. Notify Client that Request was Successfully Submitted
+        if ($client_id) {
+            musiclinkd_dispatch_notification(array(
+                'recipient_profile_id' => $client_id,
+                'actor_profile_id'     => $owner_id,
+                'kind'                 => 'booking_requested',
+                'title'                => '✓ Booking Request Sent: ' . $bookable_name,
+                'body'                 => 'Your session request for ' . $bookable_name . ' has been sent to the studio.',
+                'href'                 => '/bookings',
+                'email_subject'        => '✓ Booking Request Sent: ' . $bookable_name,
+                'email_heading'        => 'Booking Request Submitted',
+                'details_html'         => '<p style="margin:0 0 8px 0;"><strong>Studio Room:</strong> ' . esc_html($bookable_name) . '</p><p style="margin:0 0 8px 0;"><strong>Status:</strong> Pending Studio Review</p><p style="margin:0;">The studio has been notified and will confirm your slot shortly.</p>',
+                'cta_text'             => 'View Request in App',
+                'cta_url'              => 'https://app.musiclinkd.com/bookings',
+            ));
+        }
+    } elseif ($wc_status === 'processing' || $status === 'accepted' || $status === 'confirmed') {
+        // Notify Client that Booking was Accepted
+        if ($client_id) {
+            musiclinkd_dispatch_notification(array(
+                'recipient_profile_id' => $client_id,
+                'actor_profile_id'     => $owner_id,
+                'kind'                 => 'booking_answered',
+                'title'                => '🎉 Booking Accepted: ' . $bookable_name,
+                'body'                 => 'Your session at ' . $bookable_name . ' has been accepted by the studio owner!',
+                'href'                 => '/bookings',
+                'email_subject'        => '🎉 Your Booking at ' . $bookable_name . ' is Confirmed',
+                'email_heading'        => 'Booking Request Accepted!',
+                'details_html'         => '<p style="margin:0 0 8px 0;"><strong>Facility:</strong> ' . esc_html($bookable_name) . '</p><p style="margin:0 0 8px 0;"><strong>Status:</strong> Confirmed &amp; Scheduled</p><p style="margin:0;"><strong>Next Step:</strong> Connect directly with the studio to coordinate session requirements and settlement.</p>',
+                'cta_text'             => 'View Booking Details',
+                'cta_url'              => 'https://app.musiclinkd.com/bookings',
+            ));
+        }
+    } elseif ($wc_status === 'cancelled' || $status === 'declined' || $status === 'cancelled') {
+        // Notify Client that Booking was Declined or Cancelled
+        if ($client_id) {
+            musiclinkd_dispatch_notification(array(
+                'recipient_profile_id' => $client_id,
+                'actor_profile_id'     => $owner_id,
+                'kind'                 => 'booking_answered',
+                'title'                => 'Booking Update: ' . $bookable_name,
+                'body'                 => 'The booking request for ' . $bookable_name . ' was declined or cancelled.',
+                'href'                 => '/bookings',
+                'email_subject'        => 'Booking Update: ' . $bookable_name,
+                'email_heading'        => 'Booking Request Status Update',
+                'details_html'         => '<p style="margin:0 0 8px 0;"><strong>Facility:</strong> ' . esc_html($bookable_name) . '</p><p style="margin:0 0 8px 0;"><strong>Status:</strong> Not Available / Cancelled</p><p style="margin:0;">Explore other available rooms and studios on the marketplace.</p>',
+                'cta_text'             => 'Browse Studios',
+                'cta_url'              => 'https://app.musiclinkd.com/marketplace',
+            ));
+        }
+    } elseif ($wc_status === 'completed' || $status === 'completed') {
+        // Notify Client & Studio to leave a double-blind review
+        if ($client_id) {
+            musiclinkd_dispatch_notification(array(
+                'recipient_profile_id' => $client_id,
+                'actor_profile_id'     => $owner_id,
+                'kind'                 => 'review_request',
+                'title'                => '⭐ Session Completed: Leave a Review for ' . $bookable_name,
+                'body'                 => 'How was your session at ' . $bookable_name . '? Share your verified feedback.',
+                'href'                 => '/reviews',
+                'email_subject'        => '⭐ How was your session at ' . $bookable_name . '?',
+                'email_heading'        => 'Session Completed — Leave a Review',
+                'details_html'         => '<p style="margin:0 0 8px 0;"><strong>Studio:</strong> ' . esc_html($bookable_name) . '</p><p style="margin:0 0 8px 0;"><strong>Status:</strong> Completed</p><p style="margin:0;">Reviews are double-blind and only published once both parties share feedback, protecting creator rights.</p>',
+                'cta_text'             => 'Leave Review in App',
+                'cta_url'              => 'https://app.musiclinkd.com/reviews',
+            ));
+        }
+    }
+}
+
+/**
+ * Dispatch an In-App Notification (Supabase) + Transactional Email (FluentSMTP/wp_mail) + CRM Note.
+ */
+function musiclinkd_dispatch_notification(array $args) {
+    global $wpdb;
+
+    $recipient_id  = sanitize_text_field($args['recipient_profile_id'] ?? '');
+    $actor_id      = sanitize_text_field($args['actor_profile_id'] ?? '');
+    $kind          = sanitize_text_field($args['kind'] ?? 'enquiry_received');
+    $title         = sanitize_text_field($args['title'] ?? 'Notification');
+    $body          = sanitize_text_field($args['body'] ?? '');
+    $href          = sanitize_text_field($args['href'] ?? '/bookings');
+    $email_subject = sanitize_text_field($args['email_subject'] ?? $title);
+    $email_heading = sanitize_text_field($args['email_heading'] ?? $title);
+    $details_html  = $args['details_html'] ?? ('<p>' . esc_html($body) . '</p>');
+    $cta_text      = sanitize_text_field($args['cta_text'] ?? 'Open App');
+    $cta_url       = esc_url_raw($args['cta_url'] ?? 'https://app.musiclinkd.com');
+
+    // 1. Send In-App Notification to Supabase notifications table
+    $supabase_url = 'https://gsqeymhtyzepwcnorjun.supabase.co';
+    $supabase_key = 'sb_publishable_ytTnZ4VL6Ms_QuwsSuQvWg_uMuLhvnr';
+
+    if (!empty($recipient_id)) {
+        $notification_payload = array(
+            'id'                   => wp_generate_uuid4(),
+            'recipient_profile_id' => $recipient_id,
+            'actor_profile_id'     => $actor_id ?: null,
+            'kind'                 => $kind,
+            'title'                => $title,
+            'body'                 => $body,
+            'href'                 => $href,
+            'created_at'           => gmdate('Y-m-d\TH:i:s\Z'),
+        );
+
+        wp_remote_post("{$supabase_url}/rest/v1/notifications", array(
+            'headers' => array(
+                'apikey'        => $supabase_key,
+                'Authorization' => "Bearer {$supabase_key}",
+                'Content-Type'  => 'application/json',
+                'Prefer'        => 'return=minimal',
+            ),
+            'body'    => wp_json_encode($notification_payload),
+            'timeout' => 5,
+        ));
+    }
+
+    // 2. Lookup recipient email from FluentCRM (via supabase_uuid) and WordPress postmeta
+    $recipient_email = '';
+    $recipient_name  = 'Creator';
+    $subscriber_id   = 0;
+
+    if (!empty($recipient_id)) {
+        // Direct FluentCRM lookup via supabase_uuid in subscriber_meta
+        $sub_id = $wpdb->get_var($wpdb->prepare(
+            "SELECT subscriber_id FROM {$wpdb->prefix}fc_subscriber_meta WHERE `key` = 'supabase_uuid' AND value = %s LIMIT 1",
+            $recipient_id
+        ));
+
+        if ($sub_id) {
+            $sub = $wpdb->get_row($wpdb->prepare(
+                "SELECT id, email, first_name, last_name FROM {$wpdb->prefix}fc_subscribers WHERE id = %d LIMIT 1",
+                $sub_id
+            ));
+            if ($sub) {
+                $recipient_email = $sub->email;
+                $subscriber_id   = (int) $sub->id;
+                $recipient_name  = trim($sub->first_name . ' ' . $sub->last_name) ?: 'Creator';
+            }
+        }
+
+        // Fallback: WordPress Profile CPT lookup
+        if (empty($recipient_email)) {
+            $post_id = $wpdb->get_var($wpdb->prepare(
+                "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'supabase_id' AND meta_value = %s LIMIT 1",
+                $recipient_id
+            ));
+
+            if ($post_id) {
+                $post = get_post($post_id);
+                if ($post) {
+                    $recipient_name = $post->post_title;
+                    $username = $post->post_name;
+                    $sub = $wpdb->get_row($wpdb->prepare(
+                        "SELECT id, email, first_name FROM {$wpdb->prefix}fc_subscribers WHERE email = %s OR email = %s LIMIT 1",
+                        $username . '@users.musiclinkd.com',
+                        $username . '@musiclinkd.com'
+                    ));
+                    if ($sub) {
+                        $recipient_email = $sub->email;
+                        $subscriber_id = (int) $sub->id;
+                        if (!empty($sub->first_name)) {
+                            $recipient_name = $sub->first_name;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (empty($recipient_email)) {
+        $recipient_email = get_option('admin_email', 'contact@musiclinkd.com');
+    }
+
+    // 3. Build & Dispatch Transactional HTML Email
+    $signature_file = get_theme_file_path('/templates/email/signature.html');
+    $signature_html = file_exists($signature_file) ? file_get_contents($signature_file) : '';
+
+    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:24px;background-color:#F3F1EC;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#141414;">';
+    $html .= '<table width="100%" cellpadding="0" cellspacing="0" border="0">';
+    $html .= '<tr><td align="center">';
+    $html .= '<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:540px;background:#FFFFFF;border-radius:14px;padding:32px;border:1px solid rgba(0,0,0,0.06);box-shadow:0 4px 12px rgba(0,0,0,0.03);">';
+    
+    // Header Waveform & Wordmark
+    $html .= '<tr><td style="padding-bottom:20px;border-bottom:1px solid #F3F1EC;">';
+    $html .= '<span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#141414;">MusicLink<em style="color:#EA4C89;font-style:normal;">d</em></span>';
+    $html .= '</td></tr>';
+
+    // Heading
+    $html .= '<tr><td style="padding-top:24px;padding-bottom:12px;">';
+    $html .= '<h2 style="margin:0;font-size:20px;font-weight:600;color:#141414;letter-spacing:-0.01em;">' . esc_html($email_heading) . '</h2>';
+    $html .= '</td></tr>';
+
+    // Content Box
+    $html .= '<tr><td style="padding-bottom:24px;font-size:14px;line-height:1.6;color:#4B5563;">';
+    $html .= '<div style="background:#FAF9F6;border-radius:10px;padding:18px;margin-top:12px;border:1px solid #ECEAE4;">';
+    $html .= $details_html;
+    $html .= '</div>';
+    $html .= '</td></tr>';
+
+    // CTA Button
+    if ($cta_text && $cta_url) {
+        $html .= '<tr><td style="padding-bottom:28px;">';
+        $html .= '<a href="' . esc_url($cta_url) . '" style="display:inline-block;background-color:#EA4C89;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:600;padding:12px 24px;border-radius:999px;box-shadow:0 2px 6px rgba(234,76,137,0.25);">' . esc_html($cta_text) . ' &rarr;</a>';
+        $html .= '</td></tr>';
+    }
+
+    // Signature
+    $html .= '<tr><td style="border-top:1px solid #F3F1EC;padding-top:16px;">';
+    $html .= $signature_html;
+    $html .= '</td></tr>';
+
+    $html .= '</table></td></tr></table></body></html>';
+
+    $headers = array(
+        'Content-Type: text/html; charset=UTF-8',
+        'From: MusicLinkd Creator Desk <contact@musiclinkd.com>',
+    );
+
+    wp_mail($recipient_email, $email_subject, $html, $headers);
+
+    // 4. Log Operational Note to FluentCRM Subscriber Timeline
+    if ($subscriber_id > 0) {
+        $notes_table = $wpdb->prefix . 'fc_subscriber_notes';
+        if ($wpdb->get_var("SHOW TABLES LIKE '{$notes_table}'") === $notes_table) {
+            $wpdb->insert($notes_table, array(
+                'subscriber_id' => $subscriber_id,
+                'created_by'    => 1,
+                'status'        => 'completed',
+                'type'          => 'system',
+                'is_private'    => 1,
+                'title'         => $title,
+                'description'   => $body . ' (Dispatched via live webhook)',
+                'created_at'    => current_time('mysql', 1),
+                'updated_at'    => current_time('mysql', 1),
+            ));
+        }
+    }
+
+    return true;
 }
