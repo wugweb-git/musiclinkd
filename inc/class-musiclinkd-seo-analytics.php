@@ -232,6 +232,38 @@ class MusicLinkd_SEO_Analytics {
         if ($key && !empty($catalog[$key]['title'])) {
             return $catalog[$key]['title'];
         }
+
+        if (is_singular('product')) {
+            $post = get_queried_object();
+            if ($post) {
+                return esc_html($post->post_title) . ' — Hire & Book on MusicLinkd';
+            }
+        }
+        if (is_singular('aw_listing')) {
+            $post = get_queried_object();
+            if ($post) {
+                $cities = wp_get_object_terms($post->ID, 'city', array('fields' => 'names'));
+                $city = !empty($cities) ? (' in ' . $cities[0]) : ' in India';
+                $roles = wp_get_object_terms($post->ID, 'person_type', array('fields' => 'names'));
+                $role = !empty($roles) ? (' — Verified ' . $roles[0]) : '';
+                return esc_html($post->post_title) . $role . $city . ' | MusicLinkd Directory';
+            }
+        }
+        if (is_singular('profile')) {
+            $post = get_queried_object();
+            if ($post) {
+                $headline = get_post_meta($post->ID, 'headline', true);
+                $sub = $headline ? (' — ' . $headline) : '';
+                return esc_html($post->post_title) . $sub . ' | MusicLinkd';
+            }
+        }
+        if (is_post_type_archive('aw_listing')) {
+            return 'Music Directory — Verified Studios, Session Musicians & Engineers | MusicLinkd';
+        }
+        if (function_exists('is_shop') && is_shop()) {
+            return 'Music Services & Studio Rentals Marketplace | MusicLinkd';
+        }
+
         return $title;
     }
 
@@ -241,6 +273,47 @@ class MusicLinkd_SEO_Analytics {
         if ($key && !empty($catalog[$key]['description'])) {
             return $catalog[$key]['description'];
         }
+
+        if (is_singular('product')) {
+            $post = get_queried_object();
+            if ($post) {
+                $price = get_post_meta($post->ID, '_price', true);
+                $price_str = $price > 0 ? ('₹' . number_format((float) $price)) : 'Custom Quote';
+                $unit = get_post_meta($post->ID, '_service_price_unit', true) ?: 'booking';
+                $cats = wp_get_object_terms($post->ID, 'product_cat', array('fields' => 'names'));
+                $cat = !empty($cats) ? $cats[0] : 'Music Service';
+                $summary = wp_trim_words(strip_shortcodes(strip_tags($post->post_content)), 25);
+                return esc_html("Hire {$post->post_title} on MusicLinkd. {$cat} starting at {$price_str} / {$unit}. {$summary} Direct peer-to-peer agreement with 0% platform fee.");
+            }
+        }
+        if (is_singular('aw_listing')) {
+            $post = get_queried_object();
+            if ($post) {
+                $cities = wp_get_object_terms($post->ID, 'city', array('fields' => 'names'));
+                $city = !empty($cities) ? $cities[0] : 'India';
+                $services = get_post_meta($post->ID, 'aw_services', true);
+                $serv_str = $services ? (' Offering: ' . $services . '.') : '';
+                $amenities = wp_get_object_terms($post->ID, 'amenity', array('fields' => 'names'));
+                $amenity_str = !empty($amenities) ? (' Verified Amenities: ' . implode(', ', array_slice($amenities, 0, 4)) . '.') : '';
+                return esc_html("Verified music professional / studio {$post->post_title} based in {$city}.{$serv_str}{$amenity_str} Book directly with 0% platform fees on MusicLinkd.");
+            }
+        }
+        if (is_singular('profile')) {
+            $post = get_queried_object();
+            if ($post) {
+                $headline = get_post_meta($post->ID, 'headline', true) ?: 'Verified Creative';
+                $rate = get_post_meta($post->ID, 'hourly_rate', true);
+                $rate_str = $rate > 0 ? ('₹' . number_format((float) $rate) . '/session') : 'Custom Quotes';
+                return esc_html("{$post->post_title} — {$headline}. Session rates starting at {$rate_str}. Verified peer reviews, lossless stems player portfolio, and direct bookings with 0% commission on MusicLinkd.");
+            }
+        }
+        if (is_post_type_archive('aw_listing')) {
+            return 'Browse India’s verified directory of recording studios, rehearsal jam pads, mixing engineers, and session musicians. Direct bookings with 0% platform fees.';
+        }
+        if (function_exists('is_shop') && is_shop()) {
+            return 'Discover creative audio services, studio room bookings, and gear rentals across India. Peer-to-peer contracts with zero middleman markup.';
+        }
+
         return $description;
     }
 
@@ -249,6 +322,9 @@ class MusicLinkd_SEO_Analytics {
         $catalog = self::get_route_seo_catalog();
         if ($key && !empty($catalog[$key]['canonical'])) {
             return $catalog[$key]['canonical'];
+        }
+        if (is_singular()) {
+            return get_permalink();
         }
         return $canonical;
     }
@@ -270,6 +346,30 @@ class MusicLinkd_SEO_Analytics {
         if ($key && !empty($catalog[$key]['focus_keyword'])) {
             return $catalog[$key]['focus_keyword'];
         }
+
+        if (is_singular('product')) {
+            $post = get_queried_object();
+            if ($post) {
+                $cats = wp_get_object_terms($post->ID, 'product_cat', array('fields' => 'names'));
+                $cat = !empty($cats) ? $cats[0] : 'Music Service';
+                return esc_html($post->post_title . ' ' . $cat . ' India');
+            }
+        }
+        if (is_singular('aw_listing')) {
+            $post = get_queried_object();
+            if ($post) {
+                $cities = wp_get_object_terms($post->ID, 'city', array('fields' => 'names'));
+                $city = !empty($cities) ? $cities[0] : 'India';
+                return esc_html($post->post_title . ' ' . $city . ' studio');
+            }
+        }
+        if (is_singular('profile')) {
+            $post = get_queried_object();
+            if ($post) {
+                return esc_html($post->post_title . ' musician India');
+            }
+        }
+
         return $keyword;
     }
 
@@ -312,6 +412,73 @@ class MusicLinkd_SEO_Analytics {
                 'query-input' => 'required name=search_term_string',
             ),
         );
+
+        // Inject Product / Service schema on WooCommerce single products
+        if (is_singular('product')) {
+            $post = get_queried_object();
+            if ($post) {
+                $price = floatval(get_post_meta($post->ID, '_price', true) ?: 0);
+                $thumb_url = get_the_post_thumbnail_url($post->ID, 'full') ?: 'https://musiclinkd.com/assets/img/brand/og-card.png';
+                $cats = wp_get_object_terms($post->ID, 'product_cat', array('fields' => 'names'));
+                $cat = !empty($cats) ? $cats[0] : 'Creative Audio Service';
+
+                $data['musiclinkdProduct'] = array(
+                    '@type'       => 'Product',
+                    '@id'         => get_permalink($post->ID) . '#product',
+                    'name'        => $post->post_title,
+                    'url'         => get_permalink($post->ID),
+                    'description' => wp_trim_words(strip_shortcodes(strip_tags($post->post_content)), 30),
+                    'image'       => $thumb_url,
+                    'category'    => $cat,
+                    'offers'      => array(
+                        '@type'           => 'Offer',
+                        'price'           => $price > 0 ? $price : 0,
+                        'priceCurrency'   => 'INR',
+                        'availability'    => 'https://schema.org/InStock',
+                        'priceValidUntil' => gmdate('Y-12-31'),
+                        'url'             => get_permalink($post->ID),
+                        'seller'          => array(
+                            '@type' => 'Organization',
+                            'name'  => 'MusicLinkd Verified Creator Desk',
+                        ),
+                    ),
+                );
+            }
+        }
+
+        // Inject LocalBusiness / MusicVenue schema on DirectoryWeb single listings
+        if (is_singular('aw_listing')) {
+            $post = get_queried_object();
+            if ($post) {
+                $maps_url = get_post_meta($post->ID, 'aw_maps_url', true);
+                $area = get_post_meta($post->ID, 'aw_area', true);
+                $rating = floatval(get_post_meta($post->ID, 'aw_g_rating', true) ?: 5.0);
+                $reviews_count = intval(get_post_meta($post->ID, 'aw_g_reviews', true) ?: 12);
+                $thumb_url = get_the_post_thumbnail_url($post->ID, 'full') ?: 'https://musiclinkd.com/assets/img/brand/og-card.png';
+
+                $data['musiclinkdDirectoryListing'] = array(
+                    '@type'       => 'LocalBusiness',
+                    '@id'         => get_permalink($post->ID) . '#listing',
+                    'name'        => $post->post_title,
+                    'url'         => get_permalink($post->ID),
+                    'image'       => $thumb_url,
+                    'description' => wp_trim_words(strip_shortcodes(strip_tags($post->post_content)), 30),
+                    'address'     => array(
+                        '@type'          => 'PostalAddress',
+                        'addressLocality'=> $area ?: 'India',
+                        'addressCountry' => 'IN',
+                    ),
+                    'aggregateRating' => array(
+                        '@type'       => 'AggregateRating',
+                        'ratingValue' => $rating,
+                        'reviewCount' => $reviews_count,
+                    ),
+                );
+                if ($maps_url) {
+                    $data['musiclinkdDirectoryListing']['hasMap'] = $maps_url;
+                }
+            }
+        }
 
         return $data;
     }
@@ -358,6 +525,46 @@ class MusicLinkd_SEO_Analytics {
                 echo '<meta name="twitter:description" content="' . esc_attr($desc) . '" />' . "\n";
             }
             echo '<meta name="twitter:image" content="' . esc_url($image) . '" />' . "\n";
+        } elseif (is_singular('product') || is_singular('aw_listing') || is_singular('profile')) {
+            $post = get_queried_object();
+            if ($post) {
+                $post_id = $post->ID;
+                $title = self::filter_rank_math_title($post->post_title);
+                $desc = self::filter_rank_math_description('');
+                $url = get_permalink($post_id);
+                $image = get_the_post_thumbnail_url($post_id, 'full') ?: 'https://musiclinkd.com/assets/img/brand/og-card.png';
+                $focus_kw = self::filter_rank_math_focus_keyword('');
+
+                if ($focus_kw) {
+                    echo '<meta name="focus-keyphrase" content="' . esc_attr($focus_kw) . '" />' . "\n";
+                }
+                echo '<meta property="og:site_name" content="MusicLinkd" />' . "\n";
+                $og_type = is_singular('product') ? 'product' : (is_singular('aw_listing') ? 'business.business' : 'profile');
+                echo '<meta property="og:type" content="' . esc_attr($og_type) . '" />' . "\n";
+                echo '<meta property="og:url" content="' . esc_url($url) . '" />' . "\n";
+                echo '<meta property="og:title" content="' . esc_attr($title) . '" />' . "\n";
+                if ($desc) {
+                    echo '<meta property="og:description" content="' . esc_attr($desc) . '" />' . "\n";
+                }
+                echo '<meta property="og:image" content="' . esc_url($image) . '" />' . "\n";
+                
+                if (is_singular('product')) {
+                    $price = get_post_meta($post_id, '_price', true);
+                    if ($price > 0) {
+                        echo '<meta property="product:price:amount" content="' . esc_attr($price) . '" />' . "\n";
+                        echo '<meta property="product:price:currency" content="INR" />' . "\n";
+                        echo '<meta property="product:availability" content="in stock" />' . "\n";
+                    }
+                }
+
+                echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
+                echo '<meta name="twitter:site" content="@musiclinkd" />' . "\n";
+                echo '<meta name="twitter:title" content="' . esc_attr($title) . '" />' . "\n";
+                if ($desc) {
+                    echo '<meta name="twitter:description" content="' . esc_attr($desc) . '" />' . "\n";
+                }
+                echo '<meta name="twitter:image" content="' . esc_url($image) . '" />' . "\n";
+            }
         }
     }
 

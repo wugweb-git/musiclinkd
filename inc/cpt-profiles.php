@@ -212,6 +212,9 @@ function musiclinkd_register_profiles_cpt() {
             register_taxonomy_for_object_type($tax, 'product');
         }
     }
+
+    // Ensure DirectoryWeb single listing permalinks resolve cleanly
+    add_rewrite_rule('^directory/([^/]+)/?$', 'index.php?aw_listing=$matches[1]', 'top');
 }
 
 /**
