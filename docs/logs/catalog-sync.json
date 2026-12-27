@@ -1,9 +1,9 @@
 {
-  "timestamp": "2026-12-26T21:40:12.462360+00:00",
+  "timestamp": "2026-12-27T05:02:55.139616+00:00",
   "bookables_count": 22,
   "gear_count": 20,
   "services_total": 244,
   "services_created": 0,
-  "services_updated": 244,
+  "services_updated": 229,
   "status": "success"
 }
